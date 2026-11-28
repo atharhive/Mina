@@ -19,6 +19,8 @@ resources" until AWS Support verifies it. Until then, `deploy/tls-proxy.sh <doma
 server, serves HTTPS from the machine itself (nginx, Let's Encrypt): point the domain's A record
 at the server's address and open ports 80 and 443 in its security group. TLS then costs the one
 small CPU, and nothing is cached near the reader.
+`deploy/aws-ipv6.sh` also gives the server an IPv6 address (no charge), for networks that reach
+it better that way: run it, then add the printed address as the domain's AAAA record.
 
 ## After the first build
 

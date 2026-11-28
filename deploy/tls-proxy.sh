@@ -4,11 +4,12 @@
 #
 #   deploy/tls-proxy.sh <domain>          as root on the server, after server-setup.sh
 #
-# Before it: the domain's A record points at this server, and ports 80 and 443 are open to
-# everyone. Safe to rerun. The certificate renews itself; no email address is given to the
+# Before it: the domain's A record points at this server (and its AAAA record, if it has one:
+# deploy/aws-ipv6.sh), and ports 80 and 443 are open to everyone. Safe to rerun. The
+# certificate renews itself; no email address is given to the
 # certificate authority.
 set -euo pipefail
-[ $# = 1 ] || { sed -n '2,9p' "$0"; exit 2; }
+[ $# = 1 ] || { sed -n '2,11p' "$0"; exit 2; }
 DOMAIN=$1
 [[ $DOMAIN =~ ^[a-z0-9.-]+$ ]] || { echo "not a domain name: $DOMAIN" >&2; exit 2; }
 export DEBIAN_FRONTEND=noninteractive
@@ -33,6 +34,7 @@ server {
 }
 server {
   listen 80 default_server;
+  listen [::]:80 default_server;
   server_name $DOMAIN;
   location /.well-known/acme-challenge/ { root /var/www/acme; }
   location / { return 301 https://$DOMAIN\$request_uri; }
@@ -50,6 +52,7 @@ certbot certonly --webroot -w /var/www/acme -d "$DOMAIN" --non-interactive --agr
 { plain; cat <<EOF
 server {
   listen 443 ssl http2;
+  listen [::]:443 ssl http2;
   server_name $DOMAIN;
   ssl_certificate /etc/letsencrypt/live/$DOMAIN/fullchain.pem;
   ssl_certificate_key /etc/letsencrypt/live/$DOMAIN/privkey.pem;
