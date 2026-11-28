@@ -29,7 +29,10 @@ if [ -f "$DB" ]; then
     echo "$DB is in use: stop the server first" >&2; exit 1
   fi
   old=$(sqlite3 "$DB" "PRAGMA user_version" 2>/dev/null || true)
-  aside="$DB.before-restore-$(date +%Y%m%d-%H%M%S)"
+  # a name of its own, also for a second restore within the same second
+  stamp="$DB.before-restore-$(date +%Y%m%d-%H%M%S)" aside= n=1
+  aside=$stamp
+  while [ -e "$aside" ] || [ -e "$aside-wal" ]; do n=$((n + 1)); aside="$stamp-$n"; done
   for suffix in "" -wal -shm; do [ ! -e "$DB$suffix" ] || mv -n "$DB$suffix" "$aside$suffix"; done
   echo "previous database kept as $aside"
 fi

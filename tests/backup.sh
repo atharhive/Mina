@@ -59,5 +59,14 @@ after="$(generation)"; [ -n "$after" ] && [ "$after" != null ] && [ "$after" != 
 kill $PID; wait $PID 2>/dev/null; PID=
 "$ROOT/tools/restore.sh" "$TMP/backup.db" "$TMP/live.db" >/dev/null 2>&1; start
 again="$(generation)"; [ "$again" != "$after" ] && [ "$again" != 0 ] && ok "restoring the same backup again is another generation" || bad "second restore" "$again after $after"
+# two restores within one second: the clock is held still
+kill $PID; wait $PID 2>/dev/null; PID=
+mkdir "$TMP/clock" && printf '#!/bin/sh\necho 20260101-000000\n' >"$TMP/clock/date" && chmod +x "$TMP/clock/date"
+twice() { PATH="$TMP/clock:$PATH" "$ROOT/tools/restore.sh" "$TMP/backup.db" "$TMP/live.db" >>"$TMP/r2" 2>&1; }
+sql "$TMP/live.db" "PRAGMA application_id = 111"; twice; first=$?
+sql "$TMP/live.db" "PRAGMA application_id = 222"; twice; second=$?
+[ "$first $second" = "0 0" ] && ok "two restores in the same second both succeed" || bad "same-second restores" "exit $first $second: $(tail -2 "$TMP/r2")"
+kept="$(for f in "$TMP"/live.db.before-restore-20260101-000000*; do case $f in *-wal | *-shm) ;; *) sql "$f" "PRAGMA application_id" ;; esac; done | sort | paste -sd,)"
+[ "$kept" = 111,222 ] && ok "and each replaced database is kept" || bad "replaced databases kept" "found: $kept"
 grep -qE 'fatal|runtime error' "$TMP/server.log" && bad "server log" "$(grep -m3 -E 'fatal|runtime' "$TMP/server.log")" || ok "clean server log"
 echo "passed=$pass failed=$fail"; [ $fail = 0 ]
