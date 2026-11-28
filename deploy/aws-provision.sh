@@ -2,7 +2,7 @@
 # The always-on MINA server on AWS. CREATES PAID RESOURCES (a t3.small, 20 GB of gp3 and a
 # public IPv4 address). Safe to rerun: what exists is kept.
 #
-#   deploy/aws-provision.sh <alert email>
+#   deploy/aws-provision.sh [alert email]     without an email, no budget is made: rerun with one
 #
 # Creates: a cost budget with email alerts, an S3 bucket for backups, the signing secret in SSM
 # Parameter Store, an instance role, a security group that admits only CloudFront, one instance
@@ -11,8 +11,8 @@
 # Env: AWS_REGION (ap-southeast-2), REPO (https://github.com/atharhive/Mina.git), COMMIT (HEAD).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[ $# = 1 ] || { sed -n '2,13p' "$0"; exit 2; }
-EMAIL=$1
+[ $# -le 1 ] || { sed -n '2,13p' "$0"; exit 2; }
+EMAIL=${1:-}
 export AWS_REGION="${AWS_REGION:-ap-southeast-2}" AWS_PAGER=
 REPO="${REPO:-https://github.com/atharhive/Mina.git}"
 COMMIT="${COMMIT:-$(git rev-parse HEAD)}"
@@ -22,6 +22,7 @@ BUCKET="mina-backup-$ACCOUNT-$AWS_REGION"
 PARAM=/mina/secret
 
 echo "== budget with alerts at 10, 25 and 50 USD (credits not subtracted)"
+[ -z "$EMAIL" ] && echo "skipped: no alert email" ||
 aws budgets describe-budget --account-id "$ACCOUNT" --budget-name mina >/dev/null 2>&1 ||
   aws budgets create-budget --account-id "$ACCOUNT" \
     --budget '{"BudgetName":"mina","BudgetType":"COST","TimeUnit":"MONTHLY","BudgetLimit":{"Amount":"50","Unit":"USD"},"CostTypes":{"IncludeCredit":false,"IncludeRefund":false}}' \

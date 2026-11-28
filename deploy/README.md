@@ -5,6 +5,7 @@ create resources that cost money. They need the AWS CLI v2 (signed in) and `jq`.
 
 ```bash
 deploy/aws-provision.sh <alert email>     # budget, bucket, secret, role, firewall, server, alarms
+                                          # (without an email, all but the budget)
 deploy/aws-cdn.sh cert <domain>           # then add the printed DNS record
 deploy/aws-cdn.sh dist <domain>           # then add the printed CNAME
 ```
