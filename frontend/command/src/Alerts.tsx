@@ -24,11 +24,11 @@ export function Alerts({ regions, events, outbox }: { regions: number[]; events:
 
   return (
     <section aria-label="Alerts" className="space-y-2">
-      <h2 className="border-b border-line pb-1 font-semibold">Alerts</h2>
+      <h2 className="border-b border-ink pb-1 font-semibold">Alerts</h2>
       <form onSubmit={publish} className="space-y-2">
         {regions.length > 1 && (
           <label className="block text-sm">Area{" "}
-            <select value={region} onChange={(e) => setChosen(Number(e.target.value))} className="border border-line bg-base p-1">
+            <select value={region} onChange={(e) => setChosen(Number(e.target.value))} className="border border-line bg-paper p-1">
               {regions.map((r) => <option key={r} value={r}>{r}</option>)}
             </select>
           </label>
@@ -36,10 +36,10 @@ export function Alerts({ regions, events, outbox }: { regions: number[]; events:
         <label className="block">
           <span className="text-sm">Alert for region {region}</span>
           <textarea value={text} maxLength={LIMITS.maxBodyChars} rows={2} onChange={(e) => { setText(e.target.value); setProblem(""); }}
-            className="mt-1 w-full border border-line bg-base p-2" />
+            className="mt-1 w-full border border-line bg-paper p-2" />
         </label>
         {problem && <p role="alert" className="text-alarm">{problem}</p>}
-        <button type="submit" disabled={!text.trim()} className="border border-ink px-4 py-2 font-semibold disabled:opacity-40">Publish alert</button>
+        <button type="submit" disabled={!text.trim()} className="press min-h-12 border border-ink px-5 font-semibold hover:bg-ink hover:text-paper disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-ink">Publish alert</button>
       </form>
       <ul>
         {waiting.map((i) => (

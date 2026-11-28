@@ -24,18 +24,18 @@ export function PositionPlot({ incidents, selected, onSelect }: { incidents: Inc
 
   return (
     <section aria-label="Incident positions" className="space-y-1">
-      <div className="flex items-baseline justify-between border-b border-line pb-1">
+      <div className="flex items-baseline justify-between border-b border-ink pb-1">
         <h2 className="font-semibold">Positions</h2>
         {zoom && <button onClick={() => setZoom(null)} className="text-sm underline">Show all</button>}
       </div>
       {view && bar ? (
-        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="w-full border border-line bg-panel" role="group" aria-label="Unresolved incidents by position">
+        <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="w-full border border-line bg-card" role="group" aria-label="Unresolved incidents by position">
           {found.map((c) => (
             <g key={c.lead} role="button" tabIndex={0} aria-label={label(c)} onClick={() => press(c)} onKeyDown={key(c)}
               className={`cursor-pointer ${c.status === STATUS.open ? "text-alarm" : "text-wait"}`}>
               <circle cx={c.x} cy={c.y} r={c.ids.length === 1 ? 8 : Math.min(22, 11 + Math.log2(c.ids.length) * 2)} fill="currentColor"
                 stroke={selected !== undefined && c.ids.includes(selected) ? "var(--color-ink)" : "none"} strokeWidth="3" />
-              {c.ids.length > 1 && <text x={c.x} y={c.y} textAnchor="middle" dominantBaseline="central" className="fill-base text-xs font-bold">{c.ids.length}</text>}
+              {c.ids.length > 1 && <text x={c.x} y={c.y} textAnchor="middle" dominantBaseline="central" className="fill-paper text-xs font-bold">{c.ids.length}</text>}
             </g>
           ))}
           <line x1="12" y1={HEIGHT - 12} x2={12 + bar.pixels} y2={HEIGHT - 12} stroke="var(--color-muted)" strokeWidth="2" />

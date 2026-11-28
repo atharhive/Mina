@@ -32,7 +32,7 @@ export function Detail({ incident, outbox, regions }: { incident: Incident; outb
         <div className="flex flex-wrap gap-2">
           {actions.map((a, i) => (
             <button key={`${a.kind}-${a.target}`} onClick={() => void act(i)}
-              className={`border px-4 py-2 font-semibold ${i === 0 ? "border-ink bg-ink text-base" : "border-line"}`}>
+              className={`press min-h-12 border px-5 font-semibold ${i === 0 ? "border-ink bg-ink text-paper hover:bg-muted" : "border-ink hover:bg-ink hover:text-paper"}`}>
               {actionText(a.kind, a.target)}
             </button>
           ))}

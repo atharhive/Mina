@@ -8,7 +8,7 @@ const [about, ...runs] = report.trim().split("\n").map((line) => JSON.parse(line
 export function Recorded() {
   return (
     <section aria-label="Recorded benchmarks" className="space-y-2">
-      <h2 className="border-b border-line pb-1 font-semibold">Recorded benchmarks <span className="font-normal text-wait">· not live</span></h2>
+      <h2 className="border-b border-ink pb-1 font-semibold">Recorded benchmarks <span className="font-normal text-wait">· not live</span></h2>
       <p className="text-sm text-muted">{(about as { environment: string }).environment}</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -35,7 +35,7 @@ export function Recorded() {
 export function Proved() {
   return (
     <section aria-label="Proved in Lean" className="space-y-2">
-      <h2 className="border-b border-line pb-1 font-semibold">Proved in Lean</h2>
+      <h2 className="border-b border-ink pb-1 font-semibold">Proved in Lean</h2>
       <p className="text-sm text-muted">Theorems about a model of the event store, checked by the Lean kernel at build time. They are about the model, not the C: the C is tested against SQL.</p>
       <ul className="grid gap-x-6 text-sm md:grid-cols-2">
         {VERIFIED.map((t) => (

@@ -5,7 +5,7 @@ import { below, bytes, one, share, whole } from "./format";
 
 function Figure({ label, value, id }: { label: string; value: string; id?: string }) {
   return (
-    <div className="border border-line bg-panel p-3">
+    <div className="border border-line bg-card p-3">
       <dt className="text-xs text-muted">{label}</dt>
       <dd data-testid={id} className="text-xl">{value}</dd>
     </div>

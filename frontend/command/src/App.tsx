@@ -33,10 +33,10 @@ function Watch({ responder }: { responder: Responder }) {
   }
   return (
     <main className="mx-auto max-w-md p-6">
-      <form onSubmit={save} className="space-y-3 border border-line bg-panel p-4">
+      <form onSubmit={save} className="space-y-3 border border-line bg-card p-4">
         <label className="block"><span>Areas to watch, for example 1,2</span>
-          <input value={text} onChange={(e) => setText(e.target.value)} className="mt-1 w-full border border-line bg-base p-2" /></label>
-        <button type="submit" className="bg-ink px-4 py-2 font-semibold text-base">Watch</button>
+          <input value={text} onChange={(e) => setText(e.target.value)} className="mt-1 w-full border border-line bg-paper p-2" /></label>
+        <button type="submit" className="press min-h-12 bg-ink px-4 font-semibold text-paper hover:bg-muted">Watch</button>
       </form>
     </main>
   );
@@ -62,8 +62,8 @@ function Dashboard({ responder, regions }: { responder: Responder; regions: numb
 
   return (
     <div className="mx-auto max-w-7xl px-4 pb-8">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-3">
-        <h1 className="text-lg font-semibold tracking-tight">MINA Command</h1>
+      <header className="flex flex-wrap items-center justify-between gap-2 border-b border-ink py-4">
+        <h1 className="text-2xl font-bold tracking-tight">MINA Command</h1>
         <p role="status" aria-label="Connection" className={`text-sm font-semibold ${state === "online" ? "text-safe" : "text-wait"}`}>{LINK_TEXT[state]}</p>
         <p className="text-sm text-muted">Responder {responder.sub} · areas {regions.join(", ")}{" "}
           <button onClick={leave} className="ml-3 underline">Sign out</button></p>
@@ -71,13 +71,13 @@ function Dashboard({ responder, regions }: { responder: Responder; regions: numb
       <div className="grid gap-6 pt-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="space-y-6">
           <section>
-            <h2 className="border-b border-line pb-1 font-semibold">
+            <h2 className="border-b border-ink pb-1 font-semibold">
               Incidents <span className="font-normal text-muted">· {list.filter((i) => i.status === 1).length} unanswered</span></h2>
             {list.length === 0 && <p className="py-3 text-muted">No reports received.</p>}
             <ol aria-label="Incidents" className="max-h-[60vh] overflow-y-auto">
               {list.slice(0, shown).map((i) => (
                 <li key={i.id} className="row border-b border-line">
-                  <button onClick={() => setSelected(i.id)} aria-current={i.id === selected} className={`block w-full px-2 py-2 text-left ${i.id === selected ? "bg-panel" : ""}`}>
+                  <button onClick={() => setSelected(i.id)} aria-current={i.id === selected} className={`press block w-full border-l-4 px-3 py-2 text-left hover:bg-card ${i.id === selected ? "border-ink bg-card" : "border-transparent"}`}>
                     <span className="flex justify-between gap-2"><span className="font-semibold">{CATEGORY_TEXT[i.category]}</span>
                       <span className={`text-sm font-semibold ${STATUS_TONE[i.status]}`}>{STATUS_TEXT[i.status]}</span></span>
                     <span className="block truncate text-sm">{i.body ?? "No description"}</span>
@@ -87,13 +87,13 @@ function Dashboard({ responder, regions }: { responder: Responder; regions: numb
               ))}
             </ol>
             {list.length > shown && (
-              <button onClick={() => setShown(shown + PAGE_ROWS)} className="mt-2 w-full border border-line py-2 text-sm">
+              <button onClick={() => setShown(shown + PAGE_ROWS)} className="press mt-2 w-full border border-line py-2 text-sm hover:bg-card">
                 Show {Math.min(PAGE_ROWS, list.length - shown)} more <span className="text-muted">({list.length - shown} not shown)</span>
               </button>
             )}
           </section>
           <section aria-label="Safety reports">
-            <h2 className="border-b border-line pb-1 font-semibold">Safety reports</h2>
+            <h2 className="border-b border-ink pb-1 font-semibold">Safety reports</h2>
             {safety.length === 0 && <p className="py-3 text-muted">None received.</p>}
             <ul className="max-h-[40vh] overflow-y-auto">{safety.map((s) => (
               <li key={s.seq} className="row border-b border-line py-2 text-sm">
@@ -106,7 +106,7 @@ function Dashboard({ responder, regions }: { responder: Responder; regions: numb
         </div>
         <div className="space-y-6">
           <PositionPlot incidents={list} selected={selected} onSelect={setSelected} />
-          <section aria-label="Incident detail" className="border border-line bg-panel p-4">
+          <section aria-label="Incident detail" className="border border-ink bg-card p-4">
             {incident ? <Detail incident={incident} outbox={outbox} regions={regions} /> : <p className="text-muted">Choose an incident from the list.</p>}
           </section>
           <Alerts regions={regions} events={events} outbox={outbox} />
