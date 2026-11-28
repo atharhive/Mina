@@ -152,7 +152,8 @@ only on `localhost` or over HTTPS, so on a phone the app needs a TLS proxy in fr
 ## Deploy on AWS
 
 [deploy/README.md](deploy/README.md): one `t3.small` behind CloudFront, with backups to S3.
-`bench/aws/fleet.sh` runs the load test with the generators on separate machines.
+`bench/aws/fleet.sh` runs the load test with the generators on separate machines; each step
+prints the address of a live Observatory on the server under test.
 
 The citizen app is in English, Hindi and Marathi; the Hindi and Marathi wording has not yet
 been checked by a second speaker.

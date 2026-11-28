@@ -46,7 +46,14 @@ test("shows live measurements, apart from recorded benchmarks", async ({ page })
   await traffic;
 
   await expect(recorded).toContainText("not live");
-  await expect(recorded.getByRole("row")).toHaveCount(10);                    // 9 runs and the header
+  await expect(recorded.getByRole("table", { name: "On one laptop" }).getByRole("row")).toHaveCount(10);   // 9 runs and the header
+  const aws = recorded.getByRole("table", { name: "On AWS" });
+  await expect(aws.getByRole("row")).toHaveCount(7);                          // the 6 runs that pass, and the header
+  const largest = aws.getByRole("row").last();
+  for (const figure of ["250,000", "normal", "300 s", "25,012 of 25,000", "504"]) await expect(largest).toContainText(figure);
+  await expect(aws.getByRole("row", { name: /200,000/ })).toContainText("full");
+  await expect(aws, "runs with slow answers are not shown as results").not.toContainText("6,488");
+  await expect(recorded).toContainText("300,000 users was not sustained");
   await expect(recorded).toContainText("Intel Core i5-12450H");
   await expect(page.getByRole("region", { name: "Proved in Lean" })).toContainText("syncPlan_eq");
   await expect(page.getByRole("region", { name: "Proved in Lean" })).toContainText("not the C");

@@ -5,6 +5,8 @@
 #   bench/aws/fleet.sh up                       launch and wait until all are built
 #   bench/aws/fleet.sh step <users> <ramp_s> <hold_s> <rampdown_s>
 #   bench/aws/fleet.sh watch                    during a step, from a second terminal: live figures
+#                                               (a step also prints the address of the live
+#                                               Observatory of the server under test)
 #   bench/aws/fleet.sh down                     terminate them and delete the security group
 #   bench/aws/fleet.sh status                   what is running
 #
@@ -153,7 +155,7 @@ case ${1:-} in
     echo "ready: https://$AWS_REGION.console.aws.amazon.com/cloudwatch/home?region=$AWS_REGION#dashboards/dashboard/mina-bench" ;;
 
   step)
-    [ $# = 5 ] || { sed -n '2,26p' "$0"; exit 2; }
+    [ $# = 5 ] || { sed -n '2,28p' "$0"; exit 2; }
     USERS=$2 RAMP=$3 HOLD=$4 DOWN=$5
     SERVER=$(ids server); mapfile -t GENS < <(ids generator)
     [ -n "$SERVER" ] && [ ${#GENS[@]} = $GENERATORS ] || { echo "the fleet is not complete: $0 status" >&2; exit 1; }
@@ -176,6 +178,10 @@ case ${1:-} in
     cd_="cd /opt/mina-src && export HOME=/root && git config --global --add safe.directory /opt/mina-src"
     echo "== seeding and starting the server"
     remote "$SERVER" "$cd_ && EVENTS=$EVENTS REGIONS=$REGIONS MINA_SYNC=$SYNC bench/aws/server-step.sh start $SECRET"
+    # the server under test shows itself: its Observatory, over plain HTTP, for this step's key
+    # (only a program built with the web applications, as the always-on server's is, has one)
+    echo "== watch it live: http://$(ids server PublicIpAddress):3000/observatory/"
+    echo "   admin token for this step: $(remote "$SERVER" "$cd_ && MINA_SECRET=$SECRET bin/mina-admin token --sub 1 --role admin --ttl 3600")"
     per=$((USERS / GENERATORS))
     cmds=()
     for i in "${!GENS[@]}"; do
@@ -240,5 +246,5 @@ case ${1:-} in
   status)
     aws ec2 describe-instances --filters Name=tag-key,Values=mina-bench Name=instance-state-name,Values=pending,running,stopping,stopped \
       --query 'Reservations[].Instances[].[InstanceId,Tags[?Key==`mina-bench`]|[0].Value,InstanceType,State.Name,LaunchTime]' --output table ;;
-  *) sed -n '2,26p' "$0"; exit 2 ;;
+  *) sed -n '2,28p' "$0"; exit 2 ;;
 esac
