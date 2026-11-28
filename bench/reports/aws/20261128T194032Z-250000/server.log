@@ -1,0 +1,5 @@
+durability: synchronous=NORMAL
+native read plans: on
+transport: 10 rings x 65472 direct descriptors
+listening on 0.0.0.0:3000
+

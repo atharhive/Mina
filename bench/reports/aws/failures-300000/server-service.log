@@ -1,0 +1,28 @@
+2026-11-28T18:12:05+00:00 ip-172-31-6-139 systemd[1]: Started mina-bench.service - /opt/mina-src/bin/mina-server.
+2026-11-28T18:13:56+00:00 ip-172-31-6-139 systemd[1]: mina-bench.service: Consumed 3.153s CPU time, 41.6M memory peak, 0B memory swap peak.
+2026-11-28T18:14:45+00:00 ip-172-31-6-139 systemd[1]: Started mina-bench.service - /opt/mina-src/bin/mina-server.
+2026-11-28T18:17:25+00:00 ip-172-31-6-139 systemd[1]: mina-bench.service: Consumed 11.246s CPU time, 87.0M memory peak, 0B memory swap peak.
+2026-11-28T18:18:23+00:00 ip-172-31-6-139 systemd[1]: Started mina-bench.service - /opt/mina-src/bin/mina-server.
+2026-11-28T18:21:58+00:00 ip-172-31-6-139 systemd[1]: mina-bench.service: Consumed 33.247s CPU time, 246.1M memory peak, 0B memory swap peak.
+2026-11-28T18:22:51+00:00 ip-172-31-6-139 systemd[1]: Started mina-bench.service - /opt/mina-src/bin/mina-server.
+2026-11-28T18:27:36+00:00 ip-172-31-6-139 systemd[1]: mina-bench.service: Consumed 1min 9.271s CPU time, 444.8M memory peak, 0B memory swap peak.
+2026-11-28T18:28:39+00:00 ip-172-31-6-139 systemd[1]: Started mina-bench.service - /opt/mina-src/bin/mina-server.
+2026-11-28T18:34:59+00:00 ip-172-31-6-139 systemd[1]: mina-bench.service: Consumed 2min 30.865s CPU time, 1.0G memory peak, 0B memory swap peak.
+2026-11-28T18:38:04+00:00 ip-172-31-6-139 systemd[1]: Started mina-bench.service - /opt/mina-src/bin/mina-server.
+2026-11-28T18:44:28+00:00 ip-172-31-6-139 systemd[1]: mina-bench.service: Consumed 2min 33.637s CPU time, 1.0G memory peak, 0B memory swap peak.
+2026-11-28T18:46:18+00:00 ip-172-31-6-139 systemd[1]: Started mina-bench.service - /opt/mina-src/bin/mina-server.
+2026-11-28T18:52:35+00:00 ip-172-31-6-139 systemd[1]: mina-bench.service: Consumed 3min 685ms CPU time, 1.0G memory peak, 0B memory swap peak.
+2026-11-28T18:56:41+00:00 ip-172-31-6-139 systemd[1]: Started mina-bench.service - /opt/mina-src/bin/mina-server.
+2026-11-28T19:00:32+00:00 ip-172-31-6-139 systemd[1]: mina-bench.service: A process of this unit has been killed by the OOM killer.
+2026-11-28T19:00:32+00:00 ip-172-31-6-139 systemd[1]: mina-bench.service: Failed with result 'oom-kill'.
+2026-11-28T19:07:57+00:00 ip-172-31-6-139 systemd[1]: Started mina-bench.service - /opt/mina-src/bin/mina-server.
+2026-11-28T19:12:03+00:00 ip-172-31-6-139 systemd[1]: mina-bench.service: A process of this unit has been killed by the OOM killer.
+2026-11-28T19:12:03+00:00 ip-172-31-6-139 systemd[1]: mina-bench.service: Failed with result 'oom-kill'.
+2026-11-28T19:16:55+00:00 ip-172-31-6-139 systemd[1]: Started mina-bench.service - /opt/mina-src/bin/mina-server.
+2026-11-28T19:23:26+00:00 ip-172-31-6-139 systemd[1]: mina-bench.service: Consumed 2min 28.986s CPU time, 887.4M memory peak, 0B memory swap peak.
+2026-11-28T19:24:35+00:00 ip-172-31-6-139 systemd[1]: Started mina-bench.service - /opt/mina-src/bin/mina-server.
+2026-11-28T19:28:33+00:00 ip-172-31-6-139 systemd[1]: mina-bench.service: A process of this unit has been killed by the OOM killer.
+2026-11-28T19:28:33+00:00 ip-172-31-6-139 systemd[1]: mina-bench.service: Failed with result 'oom-kill'.
+2026-11-28T19:32:22+00:00 ip-172-31-6-139 systemd[1]: Started mina-bench.service - /opt/mina-src/bin/mina-server.
+2026-11-28T19:41:13+00:00 ip-172-31-6-139 systemd[1]: mina-bench.service: Consumed 5min 33.154s CPU time, 1.1G memory peak, 0B memory swap peak.
+

@@ -1,0 +1,23 @@
+exit 1
+(eval):1: no matches found: bench/reports/aws/*-300000
+== server t3.small, CPU credits before the step: 4.171440233333334
+== seeding and starting the server
+
+== 300000 users: ramp 220 s, hold 180 s
+awk: fatal: cannot open file `/proc/0/status' for reading: No such file or directory
+failed to run commands: exit status 2
+     Active: failed (Result: oom-kill) since Sat 2026-11-28 19:28:33 UTC; 3min 0s ago
+2026-11-28T19:28:09Z,281814,48,95,99,1351,0,14083,0,0,0
+2026-11-28T19:28:14Z,288766,0,95,98,1342,1,16558,0,0,0
+2026-11-28T19:28:19Z,295710,106,91,97,1426,2,11267,0,0,0
+2026-11-28T19:28:24Z,300013,237,85,92,1487,10,11463,0,0,0
+2026-11-28T19:28:29Z,300013,396,54,99,1559,0,6812,0,0,0
+mina-server invoked oom-killer: gfp_mask=0x140cca(GFP_HIGHUSER_MOVABLE|__GFP_COMP), order=0, oom_score_adj=0
+ slab_reclaimable:79802 slab_unreclaimable:301985
+ free:5553 free_pcp:266 free_cma:0
+Node 0 DMA free:7692kB boost:0kB min:128kB low:160kB high:192kB reserved_highatomic:0KB free_highatomic:0KB active_anon:32kB inactive_anon:32kB active_file:0kB inactive_file:184kB unevictable:0kB writepending:0kB zspages:0kB present:15996kB managed:15360kB mlocked:0kB bounce:0kB free_pcp:0kB local_pcp:0kB free_cma:0kB
+Node 0 DMA32 free:14520kB boost:0kB min:16252kB low:20312kB high:24372kB reserved_highatomic:0KB free_highatomic:0KB active_anon:64332kB inactive_anon:65468kB active_file:0kB inactive_file:520kB unevictable:16632kB writepending:0kB zspages:0kB present:2021808kB managed:1936696kB mlocked:0kB bounce:0kB free_pcp:1064kB local_pcp:1064kB free_cma:0kB
+
+19:31:37
+
+[exited with code 0]

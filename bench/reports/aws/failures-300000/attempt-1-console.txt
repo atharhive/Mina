@@ -1,0 +1,22 @@
+9991fd5
+
+9991fd5
+
+9991fd5
+
+exit 1
+(eval):1: no matches found: bench/reports/aws/*-300000
+
+jq: error: Could not open file /summary.json: No such file or directory
+== server t3.small, CPU credits before the step: 4.66054495
+== seeding and starting the server
+
+== 300000 users: ramp 220 s, hold 180 s
+awk: fatal: cannot open file `/proc/0/status' for reading: No such file or directory
+failed to run commands: exit status 2
+== server t3.small, CPU credits before the step: 4.66054495
+== server
+awk: cannot open "/timeline.csv" (No such file or directory)
+(eval):1: no matches found: /generator-*-timeline.csv
+
+[exited with code 1]

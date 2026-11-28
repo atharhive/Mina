@@ -1,0 +1,29 @@
+[
+    {
+        "id": "i-0984e2d4aa97edfa8",
+        "type": "c7i-flex.large",
+        "zone": "ap-southeast-2a",
+        "cores": 1,
+        "threads": 2,
+        "launched": "2026-11-28T18:08:30+00:00",
+        "image": "ami-048c1a9eb63a67eed"
+    },
+    {
+        "id": "i-0a22d5588897fd3d5",
+        "type": "c7i-flex.large",
+        "zone": "ap-southeast-2a",
+        "cores": 1,
+        "threads": 2,
+        "launched": "2026-11-28T18:08:30+00:00",
+        "image": "ami-048c1a9eb63a67eed"
+    },
+    {
+        "id": "i-0ad081773b4be1735",
+        "type": "t3.small",
+        "zone": "ap-southeast-2a",
+        "cores": 1,
+        "threads": 1,
+        "launched": "2026-11-28T18:08:27+00:00",
+        "image": "ami-048c1a9eb63a67eed"
+    }
+]
