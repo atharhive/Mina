@@ -4,18 +4,21 @@
 #
 #   bench/aws/fleet.sh up                       launch and wait until all are built
 #   bench/aws/fleet.sh step <users> <ramp_s> <hold_s> <rampdown_s>
+#   bench/aws/fleet.sh watch                    during a step, from a second terminal: live figures
 #   bench/aws/fleet.sh down                     terminate them and delete the security group
 #   bench/aws/fleet.sh status                   what is running
 #
-# A step appends one JSON line to bench/reports/aws-steps.jsonl. Env: AWS_REGION (ap-southeast-2),
+# A step appends one JSON line to bench/reports/aws-steps.jsonl and keeps its evidence in
+# bench/reports/aws/<time>-<users>/: what every machine printed, the server's log, a timeline,
+# the instances as AWS describes them, and checksums. Env: AWS_REGION (ap-southeast-2),
 # GENERATORS (2: with three addresses each, up to about 380,000 connections, and 8 vCPUs in
-# all beside the always-on server), GEN_TYPE (c7i-flex.large), MAX_HOURS (6), REPO, COMMIT
+# all beside the always-on server), GEN_TYPE (c7i-flex.large), MAX_HOURS (2), REPO, COMMIT
 # (HEAD, must be pushed), EVENTS, REGIONS, MINA_SYNC (full). Needs the instance profile made
 # by deploy/aws-provision.sh.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export AWS_REGION="${AWS_REGION:-ap-southeast-2}" AWS_PAGER=
-GEN_TYPE=${GEN_TYPE:-c7i-flex.large} MAX_HOURS=${MAX_HOURS:-6} GENERATORS=${GENERATORS:-2}
+GEN_TYPE=${GEN_TYPE:-c7i-flex.large} MAX_HOURS=${MAX_HOURS:-2} GENERATORS=${GENERATORS:-2}
 REPO="${REPO:-https://github.com/atharhive/Mina.git}"
 EVENTS=${EVENTS:-200000} REGIONS=${REGIONS:-64} SYNC=${MINA_SYNC:-full}
 
@@ -59,7 +62,7 @@ EOF
   aws ec2 run-instances --count "$count" --image-id "$AMI" --instance-type "$type" \
     --iam-instance-profile Name=mina-server --instance-initiated-shutdown-behavior terminate \
     --block-device-mappings 'DeviceName=/dev/sda1,Ebs={VolumeSize=20,VolumeType=gp3,DeleteOnTermination=true}' \
-    --metadata-options HttpTokens=required --user-data "file://$userdata" \
+    --metadata-options HttpTokens=required --monitoring Enabled=true --user-data "file://$userdata" \
     --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=mina-bench-$role},{Key=mina-bench,Value=$role},{Key=project,Value=mina}]" \
     "$@" --query 'Instances[].InstanceId' --output text
   rm -f "$userdata"
@@ -103,7 +106,7 @@ case ${1:-} in
     echo "ready" ;;
 
   step)
-    [ $# = 5 ] || { sed -n '2,14p' "$0"; exit 2; }
+    [ $# = 5 ] || { sed -n '2,17p' "$0"; exit 2; }
     USERS=$2 RAMP=$3 HOLD=$4 DOWN=$5
     SERVER=$(ids server); mapfile -t GENS < <(ids generator)
     [ -n "$SERVER" ] && [ ${#GENS[@]} = $GENERATORS ] || { echo "the fleet is not complete: $0 status" >&2; exit 1; }
@@ -120,9 +123,17 @@ case ${1:-} in
     done
     echo "== $USERS users: ramp $RAMP s, hold $HOLD s"
     measured=$(remote "$SERVER" "$cd_ && MINA_SYNC=$SYNC bench/aws/server-step.sh measure $RAMP $HOLD")
-    results=$(for i in "${!GENS[@]}"; do receive "${GENS[$i]}" "${cmds[$i]}" | grep '^{'; done | jq -sc .)
+    run=bench/reports/aws/$(date -u +%Y%m%dT%H%M%SZ)-$USERS
+    mkdir -p "$run"
+    for i in "${!GENS[@]}"; do receive "${GENS[$i]}" "${cmds[$i]}" >"$run/generator-$((i + 1)).log"; done
+    results=$(cat "$run"/generator-*.log | grep '^{' | jq -sc .)
     stopped=$(remote "$SERVER" "$cd_ && EVENTS=$EVENTS bench/aws/server-step.sh stop")
-    mkdir -p bench/reports
+    remote "$SERVER" "cat /var/log/mina-bench-timeline.csv" >"$run/timeline.csv"
+    remote "$SERVER" "tail -c 20000 /var/log/mina-bench.log" >"$run/server.log"
+    aws ec2 describe-instances --filters Name=tag-key,Values=mina-bench Name=instance-state-name,Values=running \
+      --query 'Reservations[].Instances[].{id:InstanceId,type:InstanceType,zone:Placement.AvailabilityZone,cores:CpuOptions.CoreCount,threads:CpuOptions.ThreadsPerCore,launched:LaunchTime,image:ImageId}' >"$run/instances.json"
+    printf 'command: bench/aws/fleet.sh step %s %s %s %s\nrepository: %s\nregion: %s\nfinished: %s\nmeasured on server: %s\nserver at end: %s\n' \
+      "$USERS" "$RAMP" "$HOLD" "$DOWN" "$REPO" "$AWS_REGION" "$(date -u +%FT%TZ)" "$measured" "$stopped" >"$run/run.txt"
     jq -nc --argjson g "$results" --argjson m "$measured" --argjson s "$stopped" --arg date "$(date -u +%FT%TZ)" --arg region "$AWS_REGION" --arg gen "$GEN_TYPE" '
       def total(f): [$g[] | f] | add;
       {date: $date, region: $region, generators: "\($g | length) x \($gen)",
@@ -133,7 +144,20 @@ case ${1:-} in
        unexpected_answers: total(.workload.unexpected),
        p50_ms_worst: ([$g[].p50_ms] | max), p99_ms_worst: ([$g[].p99_ms] | max), max_ms: ([$g[].max_ms] | max),
        new_events_acknowledged: total(.workload.new_events_acknowledged)} + $m + $s + {per_generator: $g}
-      | .events_stored = .events_at_end - .events_at_start' | tee -a bench/reports/aws-steps.jsonl | jq 'del(.per_generator)' ;;
+      | .events_stored = .events_at_end - .events_at_start' >"$run/summary.json.tmp"
+    jq . "$run/summary.json.tmp" >"$run/summary.json" && jq -c . "$run/summary.json.tmp" >>bench/reports/aws-steps.jsonl && rm "$run/summary.json.tmp"
+    (cd "$run" && sha256sum generator-*.log timeline.csv server.log instances.json run.txt summary.json >SHA256SUMS)
+    jq 'del(.per_generator)' "$run/summary.json"
+    echo "evidence: $run" ;;
+
+  watch)
+    SERVER=$(ids server); [ -n "$SERVER" ] || { echo "no benchmark server: $0 status" >&2; exit 1; }
+    echo "utc       sockets  tcp-MB  server-cpu%  machine-cpu%  used-MB   (Ctrl+C to stop)"
+    while :; do
+      remote "$SERVER" 'systemctl is-active -q mina-bench-sample && tail -n 1 /var/log/mina-bench-timeline.csv || echo idle' |
+        awk -F, '/^[0-9]/{printf "%s  %7d  %6d  %11d  %12d  %7d\n", $1, $2, $3, $4, $5, $6} /^idle/{print "(no step is running)"}'
+      sleep 3
+    done ;;
 
   down)
     all="$(ids server) $(ids generator)"
@@ -151,5 +175,5 @@ case ${1:-} in
   status)
     aws ec2 describe-instances --filters Name=tag-key,Values=mina-bench Name=instance-state-name,Values=pending,running,stopping,stopped \
       --query 'Reservations[].Instances[].[InstanceId,Tags[?Key==`mina-bench`]|[0].Value,InstanceType,State.Name,LaunchTime]' --output table ;;
-  *) sed -n '2,14p' "$0"; exit 2 ;;
+  *) sed -n '2,17p' "$0"; exit 2 ;;
 esac
