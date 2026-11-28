@@ -1,9 +1,10 @@
 import { KIND, LIMITS, SAFETY, displayStatus, keepSynchronised, type DisplayStatus } from "@mina/shared";
 import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useLive } from "./live";
+import { approximateLocation } from "./location";
 import { ReportForm } from "./ReportForm";
 import { connection, db, engine } from "./store";
-import { LANGUAGE_NAMES, STRINGS, initialLang, keepLang, time, title, type Lang, type Strings } from "./text";
+import { LANGUAGE_NAMES, STRINGS, initialLang, initialShare, keepLang, keepShare, time, title, type Lang, type Strings } from "./text";
 
 const TONE: Record<DisplayStatus, string> = {
   saved: "text-wait", waiting: "text-wait", delivered: "text-ink", acknowledged: "text-safe",
@@ -71,9 +72,21 @@ function Home({ region, online, t }: { region: number; online: boolean; t: Strin
   const events = useLive(() => db.events.where("region").equals(region).toArray(), [region]) ?? [];
   const alerts = events.filter((e) => e.kind === KIND.alert_published).sort((a, b) => b.seq - a.seq).slice(0, 20);
 
+  const [share, setShare] = useState(initialShare);
+  const [locating, setLocating] = useState(false);
+  const [unplaced, setUnplaced] = useState(false);
+  const lastSafety = mine.find((i) => i.payload.kind === KIND.safety_reported);
+
   async function safety(status: number) {
-    await engine.submit({ kind: KIND.safety_reported, region, status });
-    void engine.run(region);
+    setLocating(share);
+    try {
+      const place = share ? await approximateLocation() : undefined;
+      await engine.submit({ kind: KIND.safety_reported, region, status, ...place });
+      setUnplaced(share && !place);
+      void engine.run(region);
+    } finally {
+      setLocating(false);
+    }
   }
 
   return (
@@ -84,12 +97,24 @@ function Home({ region, online, t }: { region: number; online: boolean; t: Strin
           <button className="text-sm underline" onClick={() => setAsking(false)}>{t.cancel}</button>
         </>
       ) : (
-        <button onClick={() => { setAsking(true); setNote(""); }} className="min-h-24 w-full bg-alarm text-2xl font-bold text-white">{t.requestHelp}</button>
+        <button onClick={() => { setAsking(true); setNote(""); }} className="press min-h-24 w-full bg-alarm text-2xl font-bold text-white hover:bg-alarm-deep active:bg-alarm-deep">{t.requestHelp}</button>
       )}
       {note && <p role="status" className="text-sm text-wait">{note}</p>}
       <section aria-label={t.mySafety} className="grid grid-cols-2 gap-2">
-        <button onClick={() => void safety(SAFETY.safe)} className="min-h-14 border border-safe font-semibold text-safe">{t.safe}</button>
-        <button onClick={() => void safety(SAFETY.needs_help)} className="min-h-14 border border-alarm font-semibold text-alarm">{t.needHelp}</button>
+        <button disabled={locating} onClick={() => void safety(SAFETY.safe)}
+          className="press min-h-14 border border-safe font-semibold text-safe hover:bg-safe hover:text-white active:bg-safe active:text-white disabled:opacity-60">{t.safe}</button>
+        <button disabled={locating} onClick={() => void safety(SAFETY.needs_help)}
+          className="press min-h-14 border border-alarm font-semibold text-alarm hover:bg-alarm hover:text-white active:bg-alarm active:text-white disabled:opacity-60">{t.needHelp}</button>
+        <label className="col-span-2 flex min-h-12 items-center gap-3 text-sm">
+          <input type="checkbox" checked={share} onChange={(e) => { setShare(e.target.checked); keepShare(e.target.checked); }} className="size-5 accent-ink" />
+          <span>{t.addLocation}</span>
+        </label>
+        <p role="status" className="col-span-2 font-semibold empty:hidden">
+          {locating ? <span className="text-wait">{t.gettingLocation}</span> : lastSafety ? (() => {
+            const state = displayStatus(lastSafety, events, online);
+            return <span key={lastSafety.id} className={`appear block ${TONE[state]}`}>{title(lastSafety, t)} — {t.status[state]}{unplaced ? `. ${t.noLocation}` : ""}</span>;
+          })() : null}
+        </p>
         <p className="col-span-2 text-sm text-muted">{t.safetyNote}</p>
       </section>
       <section aria-label={t.alerts}>

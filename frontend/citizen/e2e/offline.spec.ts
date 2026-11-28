@@ -76,6 +76,64 @@ test("a report made offline survives a reload, is delivered once and acknowledge
   expect(errors).toEqual([]);
 });
 
+/** Opens the app for an area; the safety buttons and their section. */
+async function inArea(page: import("@playwright/test").Page, area: number) {
+  await page.goto("/");
+  await page.getByLabel("Your area number").fill(String(area));
+  await page.getByRole("button", { name: "Continue" }).click();
+  return page.getByRole("region", { name: "My safety" });
+}
+const safetyRow = (area: number) => sql(`SELECT status, lat, lon FROM events WHERE kind = 5 AND region = ${area} ORDER BY seq`);
+
+test("a safety status carries the approximate location and says what became of it", async ({ page, context }) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 19.07604, longitude: 72.87766 });
+  const safety = await inArea(page, 21);
+  await expect(safety.getByRole("checkbox", { name: /approximate location/ })).toBeChecked();
+  await safety.getByRole("button", { name: "I need help" }).click();
+  await expect(safety.getByRole("status")).toContainText("Safety: I need help");
+  await expect(safety.getByRole("status")).toContainText("Delivered to server", { timeout: 30_000 });
+  expect(safetyRow(21)).toBe("2|1907600|7287800");                          // about 100 m, no finer
+});
+
+test("without the tick no location is sent, also after a reload", async ({ page, context }) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 19.07604, longitude: 72.87766 });
+  const safety = await inArea(page, 22);
+  await safety.getByRole("checkbox", { name: /approximate location/ }).uncheck();
+  await page.reload();
+  await expect(safety.getByRole("checkbox", { name: /approximate location/ })).not.toBeChecked();
+  await safety.getByRole("button", { name: "I am safe" }).click();
+  await expect(safety.getByRole("status")).toContainText("Delivered to server", { timeout: 30_000 });
+  expect(safetyRow(22)).toBe("1||");
+});
+
+test("an unanswered location question does not hold back a call for help", async ({ page }) => {
+  await page.addInitScript(() => { navigator.geolocation.getCurrentPosition = () => {}; });   // never answers
+  const safety = await inArea(page, 23);
+  await safety.getByRole("button", { name: "I need help" }).click();
+  await expect(safety.getByRole("status")).toContainText("Getting your location");
+  await expect(safety.getByRole("status")).toContainText("Delivered to server", { timeout: 30_000 });
+  await expect(safety.getByRole("status")).toContainText("without a location");
+  expect(safetyRow(23)).toBe("2||");
+});
+
+test("buttons answer the pointer", async ({ browser, baseURL }) => {
+  // a mouse: the project's phone settings would otherwise apply here too
+  const desktop = await browser.newContext({ baseURL: baseURL!, hasTouch: false, isMobile: false, viewport: { width: 1200, height: 800 } });
+  const page = await desktop.newPage();
+  const safety = await inArea(page, 24);
+  for (const button of [safety.getByRole("button", { name: "I am safe" }), safety.getByRole("button", { name: "I need help" }),
+    page.getByRole("button", { name: "Request help" })]) {
+    const colour = () => button.evaluate((b) => getComputedStyle(b).backgroundColor);
+    await page.mouse.move(0, 0);
+    const before = await colour();
+    await button.hover();
+    await expect.poll(colour).not.toBe(before);
+  }
+  await desktop.close();
+});
+
 test("speaks Hindi and Marathi, keeps the choice and works offline in it", async ({ page, context }) => {
   await page.goto("/");
   await page.getByRole("combobox", { name: /Language/ }).selectOption("hi");

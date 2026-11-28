@@ -1,18 +1,8 @@
 import { KIND, LIMITS, type Submission } from "@mina/shared";
 import { useState, type FormEvent } from "react";
 import type { Strings } from "./text";
+import { approximateLocation } from "./location";
 import { engine } from "./store";
-
-/** Three decimals of a degree, about 100 m: enough to find someone, no finer. */
-function approximateLocation(): Promise<{ lat: number; lon: number } | undefined> {
-  return new Promise((resolve) => {
-    if (!navigator.geolocation) return resolve(undefined);
-    const round = (deg: number) => Math.round(deg * 1000) * 100;
-    navigator.geolocation.getCurrentPosition(
-      (p) => resolve({ lat: round(p.coords.latitude), lon: round(p.coords.longitude) }),
-      () => resolve(undefined), { timeout: 8000, maximumAge: 60_000 });
-  });
-}
 
 export function ReportForm({ region, t, onSaved }: { region: number; t: Strings; onSaved: (note: string) => void }) {
   const [category, setCategory] = useState<number>();
@@ -61,7 +51,7 @@ export function ReportForm({ region, t, onSaved }: { region: number; t: Strings;
         <span>{t.addLocation}</span>
       </label>
       {problem && <p role="alert" className="font-semibold text-alarm">{problem}</p>}
-      <button type="submit" disabled={busy} className="min-h-14 w-full bg-alarm text-lg font-semibold text-white disabled:opacity-60">
+      <button type="submit" disabled={busy} className="press min-h-14 w-full bg-alarm text-lg font-semibold text-white hover:bg-alarm-deep disabled:opacity-60">
         {busy ? t.saving : t.saveSend}
       </button>
     </form>

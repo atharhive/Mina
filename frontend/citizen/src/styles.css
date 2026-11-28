@@ -7,6 +7,7 @@
   --color-muted: #5c5348;
   --color-line: #d8cebd;
   --color-alarm: #a8201a;
+  --color-alarm-deep: #7f1611;
   --color-safe: #1d6b41;
   --color-wait: #7a4f00;
 }
@@ -14,3 +15,12 @@
 :root { color-scheme: light; }
 body { background: var(--color-paper); color: var(--color-ink); font-family: ui-sans-serif, system-ui, sans-serif; }
 :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 2px; }
+
+/* buttons answer the pointer and the finger; no movement for readers who ask for none */
+.press { cursor: pointer; transition: background-color 120ms, color 120ms, transform 120ms; }
+.press:disabled { cursor: default; }
+@media (prefers-reduced-motion: no-preference) {
+  .press:active:not(:disabled) { transform: scale(0.97); }
+  .appear { animation: appear 200ms ease-out; }
+}
+@keyframes appear { from { opacity: 0; transform: translateY(-4px); } }

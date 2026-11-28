@@ -26,6 +26,7 @@ const en = {
   whatNeed: "What do you need?",
   whatHappening: "What is happening?",
   addLocation: "Add my approximate location (about 100 m)",
+  gettingLocation: "Getting your location…",
   chooseCategory: "Choose what kind of help you need.",
   noLocation: "Saved without a location: this phone could not determine it.",
   saveFailed: "Could not save the report.",
@@ -78,6 +79,7 @@ const hi: Strings = {
   whatNeed: "आपको क्या चाहिए?",
   whatHappening: "क्या हो रहा है?",
   addLocation: "मेरा अनुमानित स्थान जोड़ें (लगभग 100 मीटर)",
+  gettingLocation: "आपका स्थान पता किया जा रहा है…",
   chooseCategory: "चुनें कि आपको किस तरह की मदद चाहिए।",
   noLocation: "स्थान के बिना सहेजा गया: यह फ़ोन स्थान पता नहीं कर सका।",
   saveFailed: "रिपोर्ट सहेजी नहीं जा सकी।",
@@ -127,6 +129,7 @@ const mr: Strings = {
   whatNeed: "तुम्हाला काय हवे आहे?",
   whatHappening: "काय घडत आहे?",
   addLocation: "माझे अंदाजे ठिकाण जोडा (सुमारे 100 मीटर)",
+  gettingLocation: "तुमचे ठिकाण शोधले जात आहे…",
   chooseCategory: "तुम्हाला कोणती मदत हवी आहे ते निवडा.",
   noLocation: "ठिकाणाशिवाय जतन केले: या फोनला ठिकाण शोधता आले नाही.",
   saveFailed: "अहवाल जतन करता आला नाही.",
@@ -168,6 +171,15 @@ export function initialLang(): Lang {
 
 export function keepLang(lang: Lang) {
   try { localStorage.setItem("lang", lang); } catch { /* the choice then lasts until reload */ }
+}
+
+/** Whether safety statuses carry the approximate location: yes until switched off on this phone. */
+export function initialShare(): boolean {
+  try { return localStorage.getItem("safetyPlace") !== "off"; } catch { return true; }
+}
+
+export function keepShare(share: boolean) {
+  try { localStorage.setItem("safetyPlace", share ? "on" : "off"); } catch { /* lasts until reload */ }
 }
 
 export function title(item: OutboxItem, t: Strings): string {
