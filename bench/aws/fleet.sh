@@ -166,7 +166,7 @@ case ${1:-} in
     cmds=()
     for i in "${!GENS[@]}"; do
       n=$per; [ "$i" = 0 ] && n=$((USERS - per * (GENERATORS - 1)))
-      cmds+=("$(send "${GENS[$i]}" "cd /opt/mina-src && ulimit -n 1048576 && MINA_UID_BASE=$(((i + 1) * 10000000)) bin/loadgen-mina $IP 3000 $n $RAMP $HOLD $DOWN 2 \"\$(cat /run/mina-sources)\" $SECRET:$EVENTS:$REGIONS")")
+      cmds+=("$(send "${GENS[$i]}" "cd /opt/mina-src && ulimit -n 1048576 && { bench/aws/gen-sample.sh /var/log/mina-gen-timeline.csv >/dev/null 2>&1 & s=\$!; MINA_UID_BASE=$(((i + 1) * 10000000)) bin/loadgen-mina $IP 3000 $n $RAMP $HOLD $DOWN 2 \"\$(cat /run/mina-sources)\" $SECRET:$EVENTS:$REGIONS; r=\$?; kill \$s; exit \$r; }")")
     done
     echo "== $USERS users: ramp $RAMP s, hold $HOLD s"
     measured=$(remote "$SERVER" "$cd_ && MINA_SYNC=$SYNC bench/aws/server-step.sh measure $RAMP $HOLD")
@@ -174,6 +174,7 @@ case ${1:-} in
     mkdir -p "$run"
     for i in "${!GENS[@]}"; do receive "${GENS[$i]}" "${cmds[$i]}" >"$run/generator-$((i + 1)).log"; done
     results=$(cat "$run"/generator-*.log | grep '^{' | jq -sc .)
+    for i in "${!GENS[@]}"; do remote "${GENS[$i]}" "cat /var/log/mina-gen-timeline.csv" >"$run/generator-$((i + 1))-timeline.csv"; done
     stopped=$(remote "$SERVER" "$cd_ && EVENTS=$EVENTS bench/aws/server-step.sh stop")
     remote "$SERVER" "cat /var/log/mina-bench-timeline.csv" >"$run/timeline.csv"
     remote "$SERVER" "tail -c 20000 /var/log/mina-bench.log" >"$run/server.log"
@@ -195,7 +196,7 @@ case ${1:-} in
        new_events_acknowledged: total(.workload.new_events_acknowledged)} + $m + $s + {per_generator: $g}
       | .events_stored = .events_at_end - .events_at_start' >"$run/summary.json.tmp"
     jq . "$run/summary.json.tmp" >"$run/summary.json" && jq -c . "$run/summary.json.tmp" >>bench/reports/aws-steps.jsonl && rm "$run/summary.json.tmp"
-    (cd "$run" && sha256sum generator-*.log timeline.csv server.log instances.json run.txt credits.txt summary.json server-metrics.json >SHA256SUMS)
+    (cd "$run" && sha256sum generator-*.log generator-*-timeline.csv timeline.csv server.log instances.json run.txt credits.txt summary.json server-metrics.json >SHA256SUMS)
     bench/aws/publish.sh "$run/timeline.csv" || echo "the timeline was not published to CloudWatch" >&2
     jq 'del(.per_generator)' "$run/summary.json"
     echo "evidence: $run" ;;
