@@ -13,12 +13,16 @@
 # the instances as AWS describes them, and checksums. Env: AWS_REGION (ap-southeast-2),
 # GENERATORS (2: with three addresses each, up to about 380,000 connections, and 8 vCPUs in
 # all beside the always-on server), GEN_TYPE (c7i-flex.large), MAX_HOURS (2), REPO, COMMIT
-# (HEAD, must be pushed), EVENTS, REGIONS, MINA_SYNC (full). Needs the instance profile made
-# by deploy/aws-provision.sh.
+# (HEAD, must be pushed), EVENTS, REGIONS, MINA_SYNC (full), SERVER_TYPE (t3.small). Needs the
+# instance profile made by deploy/aws-provision.sh.
+#
+# A t3 server runs with "standard" CPU credits (this account is refused "unlimited"): it starts
+# with none and earns 24 an hour. A step is refused until there is a credit for every minute of
+# it, because a server that runs out is slowed to a fifth of a core and measures nothing.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export AWS_REGION="${AWS_REGION:-ap-southeast-2}" AWS_PAGER=
-GEN_TYPE=${GEN_TYPE:-c7i-flex.large} MAX_HOURS=${MAX_HOURS:-2} GENERATORS=${GENERATORS:-2}
+GEN_TYPE=${GEN_TYPE:-c7i-flex.large} SERVER_TYPE=${SERVER_TYPE:-t3.small} MAX_HOURS=${MAX_HOURS:-2} GENERATORS=${GENERATORS:-2}
 REPO="${REPO:-https://github.com/atharhive/Mina.git}"
 EVENTS=${EVENTS:-200000} REGIONS=${REGIONS:-64} SYNC=${MINA_SYNC:-full}
 
@@ -77,7 +81,7 @@ case ${1:-} in
     VPC=$(aws ec2 describe-vpcs --filters Name=is-default,Values=true --query 'Vpcs[0].VpcId' --output text)
     # one availability zone for all of them, one that offers both instance types
     ZONE=$(comm -12 \
-      <(aws ec2 describe-instance-type-offerings --location-type availability-zone --filters Name=instance-type,Values=t3.small --query 'InstanceTypeOfferings[].Location' --output text | tr '\t' '\n' | sort) \
+      <(aws ec2 describe-instance-type-offerings --location-type availability-zone --filters "Name=instance-type,Values=$SERVER_TYPE" --query 'InstanceTypeOfferings[].Location' --output text | tr '\t' '\n' | sort) \
       <(aws ec2 describe-instance-type-offerings --location-type availability-zone --filters "Name=instance-type,Values=$GEN_TYPE" --query 'InstanceTypeOfferings[].Location' --output text | tr '\t' '\n' | sort) | head -1)
     SUBNET=$(aws ec2 describe-subnets --filters "Name=vpc-id,Values=$VPC" "Name=availability-zone,Values=$ZONE" Name=default-for-az,Values=true --query 'Subnets[0].SubnetId' --output text)
     # EC2 tracks every connection against a per-instance limit unless the rules admit the traffic
@@ -93,7 +97,8 @@ case ${1:-} in
     }
     SGS=$(group mina-bench-server 3000 3000) SGG=$(group mina-bench-generator 0 65535)
     echo "== launching in $ZONE; they terminate by themselves after $MAX_HOURS h"
-    launch server 1 t3.small --cpu-options CoreCount=1,ThreadsPerCore=1 --credit-specification CpuCredits=unlimited \
+    credits=(); [[ $SERVER_TYPE != t* ]] || credits=(--credit-specification CpuCredits=standard)
+    launch server 1 "$SERVER_TYPE" --cpu-options CoreCount=1,ThreadsPerCore=1 "${credits[@]}" \
       --network-interfaces "DeviceIndex=0,SubnetId=$SUBNET,Groups=$SGS,AssociatePublicIpAddress=true"
     launch generator $GENERATORS "$GEN_TYPE" \
       --network-interfaces "DeviceIndex=0,SubnetId=$SUBNET,Groups=$SGG,AssociatePublicIpAddress=true,SecondaryPrivateIpAddressCount=2" ||
@@ -106,11 +111,25 @@ case ${1:-} in
     echo "ready" ;;
 
   step)
-    [ $# = 5 ] || { sed -n '2,17p' "$0"; exit 2; }
+    [ $# = 5 ] || { sed -n '2,22p' "$0"; exit 2; }
     USERS=$2 RAMP=$3 HOLD=$4 DOWN=$5
     SERVER=$(ids server); mapfile -t GENS < <(ids generator)
     [ -n "$SERVER" ] && [ ${#GENS[@]} = $GENERATORS ] || { echo "the fleet is not complete: $0 status" >&2; exit 1; }
     IP=$(ids server PrivateIpAddress)
+    kind=$(ids server InstanceType)
+    balance=null
+    if [[ $kind == t* ]]; then
+      balance=$(aws cloudwatch get-metric-statistics --namespace AWS/EC2 --metric-name CPUCreditBalance --dimensions "Name=InstanceId,Value=$SERVER" \
+        --start-time "$(date -u -d '-20 min' +%FT%TZ)" --end-time "$(date -u +%FT%TZ)" --period 300 --statistics Average \
+        --query 'sort_by(Datapoints,&Timestamp)[-1].Average' --output text)
+      [ "$balance" != None ] || balance=0
+      need=$(((RAMP + HOLD + DOWN + 59) / 60))
+      if awk -v b="$balance" -v n="$need" 'BEGIN{exit !(b < n)}' && [ -z "${FORCE:-}" ]; then
+        echo "the server has $balance CPU credits and this step needs $need: wait about $(awk -v b="$balance" -v n="$need" 'BEGIN{printf "%d", (n - b) * 2.5 + 1}') minutes (or FORCE=1)" >&2
+        exit 1
+      fi
+    fi
+    echo "== server $kind, CPU credits before the step: $balance"
     SECRET=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
     cd_="cd /opt/mina-src && export HOME=/root && git config --global --add safe.directory /opt/mina-src"
     echo "== seeding and starting the server"
@@ -132,6 +151,7 @@ case ${1:-} in
     remote "$SERVER" "tail -c 20000 /var/log/mina-bench.log" >"$run/server.log"
     aws ec2 describe-instances --filters Name=tag-key,Values=mina-bench Name=instance-state-name,Values=running \
       --query 'Reservations[].Instances[].{id:InstanceId,type:InstanceType,zone:Placement.AvailabilityZone,cores:CpuOptions.CoreCount,threads:CpuOptions.ThreadsPerCore,launched:LaunchTime,image:ImageId}' >"$run/instances.json"
+    printf 'server CPU credits before: %s\n' "$balance" >"$run/credits.txt"
     printf 'command: bench/aws/fleet.sh step %s %s %s %s\nrepository: %s\nregion: %s\nfinished: %s\nmeasured on server: %s\nserver at end: %s\n' \
       "$USERS" "$RAMP" "$HOLD" "$DOWN" "$REPO" "$AWS_REGION" "$(date -u +%FT%TZ)" "$measured" "$stopped" >"$run/run.txt"
     jq -nc --argjson g "$results" --argjson m "$measured" --argjson s "$stopped" --arg date "$(date -u +%FT%TZ)" --arg region "$AWS_REGION" --arg gen "$GEN_TYPE" '
@@ -146,7 +166,7 @@ case ${1:-} in
        new_events_acknowledged: total(.workload.new_events_acknowledged)} + $m + $s + {per_generator: $g}
       | .events_stored = .events_at_end - .events_at_start' >"$run/summary.json.tmp"
     jq . "$run/summary.json.tmp" >"$run/summary.json" && jq -c . "$run/summary.json.tmp" >>bench/reports/aws-steps.jsonl && rm "$run/summary.json.tmp"
-    (cd "$run" && sha256sum generator-*.log timeline.csv server.log instances.json run.txt summary.json >SHA256SUMS)
+    (cd "$run" && sha256sum generator-*.log timeline.csv server.log instances.json run.txt credits.txt summary.json >SHA256SUMS)
     jq 'del(.per_generator)' "$run/summary.json"
     echo "evidence: $run" ;;
 
@@ -175,5 +195,5 @@ case ${1:-} in
   status)
     aws ec2 describe-instances --filters Name=tag-key,Values=mina-bench Name=instance-state-name,Values=pending,running,stopping,stopped \
       --query 'Reservations[].Instances[].[InstanceId,Tags[?Key==`mina-bench`]|[0].Value,InstanceType,State.Name,LaunchTime]' --output table ;;
-  *) sed -n '2,17p' "$0"; exit 2 ;;
+  *) sed -n '2,22p' "$0"; exit 2 ;;
 esac

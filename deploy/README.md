@@ -24,7 +24,8 @@ it better that way: run it, then add the printed address as the domain's AAAA re
 
 ## After the first build
 
-The instance is launched with unlimited CPU credits so that the build is not throttled. Switch
+The instance is launched with unlimited CPU credits so that the build is not throttled (some
+accounts are refused this). Switch
 it to `standard`, which cannot add charges:
 
 ```bash
