@@ -21,6 +21,7 @@ allowance() {   # packets the EC2 network dropped or delayed because of an insta
 case ${1:-} in
   start)
     systemctl stop mina-bench-sample mina-bench 2>/dev/null || true
+    systemctl reset-failed mina-bench-sample mina-bench 2>/dev/null || true   # a killed server stays listed
     sleep 3          # ring memory is returned a moment after the process ends
     mkdir -p $DIR && rm -f $DB $DB-wal $DB-shm && : >$LOG
     sqlite3 $DB <gen/schema.sql
