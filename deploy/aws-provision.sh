@@ -8,12 +8,12 @@
 # Parameter Store, an instance role, a security group that admits only CloudFront, one instance
 # built from the public repository at the current commit, a fixed address, alarms and a
 # dashboard. Shell access is through SSM Session Manager; no port is open for SSH.
-# Env: AWS_REGION (ap-south-1), REPO (https://github.com/atharhive/Mina.git), COMMIT (HEAD).
+# Env: AWS_REGION (ap-southeast-2), REPO (https://github.com/atharhive/Mina.git), COMMIT (HEAD).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [ $# = 1 ] || { sed -n '2,13p' "$0"; exit 2; }
 EMAIL=$1
-export AWS_REGION="${AWS_REGION:-ap-south-1}" AWS_PAGER=
+export AWS_REGION="${AWS_REGION:-ap-southeast-2}" AWS_PAGER=
 REPO="${REPO:-https://github.com/atharhive/Mina.git}"
 COMMIT="${COMMIT:-$(git rev-parse HEAD)}"
 git ls-remote "$REPO" | grep -q "^$COMMIT" || { echo "commit $COMMIT is not a branch head in $REPO: push it first" >&2; exit 1; }

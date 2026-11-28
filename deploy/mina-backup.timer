@@ -2,7 +2,7 @@
 Description=Nightly MINA database backup
 
 [Timer]
-# 02:00 in India
+# 02:00 in India (07:30 in Sydney)
 OnCalendar=*-*-* 20:30:00 UTC
 Persistent=true
 

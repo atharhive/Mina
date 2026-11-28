@@ -1,19 +1,21 @@
 #!/usr/bin/env bash
-# The benchmark on AWS: one server under test and three load generators in one subnet.
+# The benchmark on AWS: one server under test and load generators in one subnet.
 # CREATES PAID RESOURCES. The machines terminate themselves after MAX_HOURS even if forgotten.
 #
-#   bench/aws/fleet.sh up                       launch and wait until all four are built
+#   bench/aws/fleet.sh up                       launch and wait until all are built
 #   bench/aws/fleet.sh step <users> <ramp_s> <hold_s> <rampdown_s>
 #   bench/aws/fleet.sh down                     terminate them and delete the security group
 #   bench/aws/fleet.sh status                   what is running
 #
-# A step appends one JSON line to bench/reports/aws-steps.jsonl. Env: AWS_REGION (ap-south-1),
-# GEN_TYPE (c7i-flex.large), MAX_HOURS (6), REPO, COMMIT (HEAD, must be pushed), EVENTS,
-# REGIONS, MINA_SYNC (full). Needs the instance profile made by deploy/aws-provision.sh.
+# A step appends one JSON line to bench/reports/aws-steps.jsonl. Env: AWS_REGION (ap-southeast-2),
+# GENERATORS (2: with three addresses each, up to about 380,000 connections, and 8 vCPUs in
+# all beside the always-on server), GEN_TYPE (c7i-flex.large), MAX_HOURS (6), REPO, COMMIT
+# (HEAD, must be pushed), EVENTS, REGIONS, MINA_SYNC (full). Needs the instance profile made
+# by deploy/aws-provision.sh.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-export AWS_REGION="${AWS_REGION:-ap-south-1}" AWS_PAGER=
-GEN_TYPE=${GEN_TYPE:-c7i-flex.large} MAX_HOURS=${MAX_HOURS:-6} GENERATORS=3
+export AWS_REGION="${AWS_REGION:-ap-southeast-2}" AWS_PAGER=
+GEN_TYPE=${GEN_TYPE:-c7i-flex.large} MAX_HOURS=${MAX_HOURS:-6} GENERATORS=${GENERATORS:-2}
 REPO="${REPO:-https://github.com/atharhive/Mina.git}"
 EVENTS=${EVENTS:-200000} REGIONS=${REGIONS:-64} SYNC=${MINA_SYNC:-full}
 
@@ -70,7 +72,7 @@ case ${1:-} in
     [ -z "$(ids server)$(ids generator)" ] || { echo "a fleet is already running: $0 down" >&2; exit 1; }
     AMI=$(aws ssm get-parameter --name /aws/service/canonical/ubuntu/server/24.04/stable/current/amd64/hvm/ebs-gp3/ami-id --query Parameter.Value --output text)
     VPC=$(aws ec2 describe-vpcs --filters Name=is-default,Values=true --query 'Vpcs[0].VpcId' --output text)
-    # one availability zone for all four, one that offers both instance types
+    # one availability zone for all of them, one that offers both instance types
     ZONE=$(comm -12 \
       <(aws ec2 describe-instance-type-offerings --location-type availability-zone --filters Name=instance-type,Values=t3.small --query 'InstanceTypeOfferings[].Location' --output text | tr '\t' '\n' | sort) \
       <(aws ec2 describe-instance-type-offerings --location-type availability-zone --filters "Name=instance-type,Values=$GEN_TYPE" --query 'InstanceTypeOfferings[].Location' --output text | tr '\t' '\n' | sort) | head -1)
@@ -101,7 +103,7 @@ case ${1:-} in
     echo "ready" ;;
 
   step)
-    [ $# = 5 ] || { sed -n '2,13p' "$0"; exit 2; }
+    [ $# = 5 ] || { sed -n '2,14p' "$0"; exit 2; }
     USERS=$2 RAMP=$3 HOLD=$4 DOWN=$5
     SERVER=$(ids server); mapfile -t GENS < <(ids generator)
     [ -n "$SERVER" ] && [ ${#GENS[@]} = $GENERATORS ] || { echo "the fleet is not complete: $0 status" >&2; exit 1; }
@@ -149,5 +151,5 @@ case ${1:-} in
   status)
     aws ec2 describe-instances --filters Name=tag-key,Values=mina-bench Name=instance-state-name,Values=pending,running,stopping,stopped \
       --query 'Reservations[].Instances[].[InstanceId,Tags[?Key==`mina-bench`]|[0].Value,InstanceType,State.Name,LaunchTime]' --output table ;;
-  *) sed -n '2,13p' "$0"; exit 2 ;;
+  *) sed -n '2,14p' "$0"; exit 2 ;;
 esac

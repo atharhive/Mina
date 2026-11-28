@@ -9,7 +9,7 @@
 set -euo pipefail
 [ $# = 2 ] || { sed -n '2,8p' "$0"; exit 2; }
 CMD=$1 DOMAIN=$2
-REGION="${AWS_REGION:-ap-south-1}"
+REGION="${AWS_REGION:-ap-southeast-2}"
 export AWS_PAGER=
 cert_arn() {
   aws acm list-certificates --region us-east-1 --query "CertificateSummaryList[?DomainName=='$DOMAIN'].CertificateArn | [0]" --output text

@@ -1,6 +1,6 @@
 # Deploying MINA on AWS
 
-One `t3.small` (one core, one thread, 2 GB) in `ap-south-1` behind CloudFront. Both scripts
+One `t3.small` (one core, one thread, 2 GB) in `ap-southeast-2` behind CloudFront. Both scripts
 create resources that cost money. They need the AWS CLI v2 (signed in) and `jq`.
 
 ```bash
@@ -17,13 +17,13 @@ The instance is launched with unlimited CPU credits so that the build is not thr
 it to `standard`, which cannot add charges:
 
 ```bash
-aws ec2 modify-instance-credit-specification --region ap-south-1 \
+aws ec2 modify-instance-credit-specification --region ap-southeast-2 \
   --instance-credit-specifications InstanceId=<id>,CpuCredits=standard
 ```
 
 ## Operating it
 
-Shell: `aws ssm start-session --region ap-south-1 --target <id>`. No SSH port is open.
+Shell: `aws ssm start-session --region ap-southeast-2 --target <id>`. No SSH port is open.
 
 ```bash
 systemctl status mina; tail -f /var/log/mina/server.log
@@ -32,7 +32,7 @@ sudo systemctl start mina-backup; journalctl -u mina-backup      # back up now
 sudo bash -c 'set -a; . /etc/mina/secret.env; /opt/mina/bin/mina-admin token --sub 100 --role responder --regions 1 --ttl 86400'
 # update to a newer commit
 cd /opt/mina-src && sudo git fetch && sudo git checkout <commit> &&
-  sudo -H MINA_REGION=ap-south-1 MINA_BUCKET=<bucket> MINA_SECRET_PARAM=/mina/secret deploy/server-setup.sh
+  sudo -H MINA_REGION=ap-southeast-2 MINA_BUCKET=<bucket> MINA_SECRET_PARAM=/mina/secret deploy/server-setup.sh
 ```
 
 Restoring a backup: `tools/restore.sh`; read its header first.
