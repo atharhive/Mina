@@ -12,6 +12,14 @@ deploy/aws-cdn.sh dist <domain>           # then add the printed CNAME
 
 The commit to deploy must be pushed: the instance clones the public repository.
 
+## Without CloudFront
+
+A new account may be refused with "must be verified before you can add new CloudFront
+resources" until AWS Support verifies it. Until then, `deploy/tls-proxy.sh <domain>`, run on the
+server, serves HTTPS from the machine itself (nginx, Let's Encrypt): point the domain's A record
+at the server's address and open ports 80 and 443 in its security group. TLS then costs the one
+small CPU, and nothing is cached near the reader.
+
 ## After the first build
 
 The instance is launched with unlimited CPU credits so that the build is not throttled. Switch
