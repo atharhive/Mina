@@ -177,6 +177,7 @@ case ${1:-} in
     stopped=$(remote "$SERVER" "$cd_ && EVENTS=$EVENTS bench/aws/server-step.sh stop")
     remote "$SERVER" "cat /var/log/mina-bench-timeline.csv" >"$run/timeline.csv"
     remote "$SERVER" "tail -c 20000 /var/log/mina-bench.log" >"$run/server.log"
+    remote "$SERVER" "head -c 23000 /var/log/mina-bench-metrics.json" >"$run/server-metrics.json"
     aws ec2 describe-instances --filters Name=tag-key,Values=mina-bench Name=instance-state-name,Values=running \
       --query 'Reservations[].Instances[].{id:InstanceId,type:InstanceType,zone:Placement.AvailabilityZone,cores:CpuOptions.CoreCount,threads:CpuOptions.ThreadsPerCore,launched:LaunchTime,image:ImageId}' >"$run/instances.json"
     printf 'server CPU credits before: %s\nserver program: %s\n' "$balance" "$(remote "$SERVER" 'cat /opt/mina-src/bin/ORIGIN 2>/dev/null || echo built on this machine; sha256sum /opt/mina-src/bin/mina-server')" >"$run/credits.txt"
@@ -194,7 +195,7 @@ case ${1:-} in
        new_events_acknowledged: total(.workload.new_events_acknowledged)} + $m + $s + {per_generator: $g}
       | .events_stored = .events_at_end - .events_at_start' >"$run/summary.json.tmp"
     jq . "$run/summary.json.tmp" >"$run/summary.json" && jq -c . "$run/summary.json.tmp" >>bench/reports/aws-steps.jsonl && rm "$run/summary.json.tmp"
-    (cd "$run" && sha256sum generator-*.log timeline.csv server.log instances.json run.txt credits.txt summary.json >SHA256SUMS)
+    (cd "$run" && sha256sum generator-*.log timeline.csv server.log instances.json run.txt credits.txt summary.json server-metrics.json >SHA256SUMS)
     bench/aws/publish.sh "$run/timeline.csv" || echo "the timeline was not published to CloudWatch" >&2
     jq 'del(.per_generator)' "$run/summary.json"
     echo "evidence: $run" ;;

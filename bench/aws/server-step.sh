@@ -26,6 +26,7 @@ case ${1:-} in
     sqlite3 $DB <gen/schema.sql
     bin/mina-admin seed --events "$EVENTS" --regions "$REGIONS" --seed 1 | sqlite3 -bail $DB
     sync
+    (umask 077; printf %s "$2" >/run/mina-bench-secret)
     systemd-run --quiet --unit=mina-bench -p LimitNOFILE=1048576 -p LimitMEMLOCK=infinity \
       -p "StandardOutput=append:$LOG" -p "StandardError=append:$LOG" \
       -E MINA_DB=$DB -E "MINA_SECRET=$2" -E MINA_HOST=0.0.0.0 -E MINA_PORT=3000 -E "MINA_SYNC=$SYNC" "$PWD/bin/mina-server"
@@ -40,12 +41,26 @@ case ${1:-} in
   sample)
     # sockets in use is read from one line of /proc: listing 300,000 connections would cost the
     # one CPU that is being measured
-    echo "utc,tcp_sockets,tcp_buffers_mb,server_cpu_pct,machine_cpu_busy_pct,machine_used_mb" >$TIMELINE
+    echo "utc,tcp_sockets,tcp_buffers_mb,server_cpu_pct,machine_cpu_busy_pct,machine_used_mb,io_stall_pct,disk_write_kb_s,rx_dropped,tcp_retrans,tcp_pressure_ms" >$TIMELINE
+    # the last five are what happened in the interval: time every task waited for the disk, bytes
+    # written, packets the machine dropped on receipt, segments it sent again, TCP memory pressure
+    dev=$(ip -o -4 route show default | awk '{print $5; exit}')
+    disk=$(basename "$(findmnt -no SOURCE /)")
+    counters() {
+      awk '/^full/{split($NF,a,"="); print a[2]}' /proc/pressure/io
+      awk -v d="$disk" '$3==d{print $10}' /proc/diskstats
+      cat "/sys/class/net/$dev/statistics/rx_dropped"
+      nstat -asz TcpRetransSegs TcpExtTCPMemoryPressuresChrono | awk '/^Tcp/{print $2}'
+    }
+    mapfile -t was < <(counters)
     read -r busy idle < <(awk '/^cpu /{print $2+$3+$4+$7+$8+$9, $5+$6}' /proc/stat); used=$(cpu usage_usec); at=$(date +%s%N)
     while sleep 5; do
       read -r busy1 idle1 < <(awk '/^cpu /{print $2+$3+$4+$7+$8+$9, $5+$6}' /proc/stat); used1=$(cpu usage_usec); at1=$(date +%s%N)
       read -r sockets pages < <(awk '$1=="TCP:"{for(i=2;i<NF;i+=2){if($i=="inuse")n=$(i+1); if($i=="mem")m=$(i+1)} print n, m}' /proc/net/sockstat)
-      echo "$(date -u +%FT%TZ),$sockets,$((pages * 4096 / 1048576)),$(((used1 - used) * 100000 / (at1 - at))),$(((busy1 - busy) * 100 / (busy1 - busy + idle1 - idle + 1))),$(($(mem MemTotal) - $(mem MemAvailable)))" >>$TIMELINE
+      mapfile -t is < <(counters)
+      more="$(((is[0] - was[0]) * 100000 / (at1 - at))),$(((is[1] - was[1]) * 512 * 1000000 / (at1 - at))),$((is[2] - was[2])),$((is[3] - was[3])),$((is[4] - was[4]))"
+      echo "$(date -u +%FT%TZ),$sockets,$((pages * 4096 / 1048576)),$(((used1 - used) * 100000 / (at1 - at))),$(((busy1 - busy) * 100 / (busy1 - busy + idle1 - idle + 1))),$(($(mem MemTotal) - $(mem MemAvailable))),$more" >>$TIMELINE
+      was=("${is[@]}")
       busy=$busy1 idle=$idle1 used=$used1 at=$at1
     done ;;
   measure)
@@ -72,6 +87,9 @@ case ${1:-} in
        machine_used_mb: ($total - $avail), machine_total_mb: $total, ec2_network_allowance: $net}' ;;
   stop)
     alive=$(systemctl is-active mina-bench || true)
+    # the server's own figures (batch times, checkpoints), before they go with the process
+    token=$(MINA_SECRET=$(cat /run/mina-bench-secret) bin/mina-admin token --sub 1 --role admin)
+    curl -sf -m 10 -H "Authorization: Bearer $token" http://127.0.0.1:3000/v1/metrics >/var/log/mina-bench-metrics.json || : >/var/log/mina-bench-metrics.json
     peak=$(($(cat $CG/memory.peak 2>/dev/null || echo 0) / 1048576))
     systemctl stop mina-bench-sample mina-bench 2>/dev/null || true
     oom=$(dmesg | grep -ciE 'out of memory|tcp: out of memory' || true)
