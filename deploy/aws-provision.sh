@@ -36,10 +36,14 @@ aws s3api put-bucket-lifecycle-configuration --bucket "$BUCKET" --lifecycle-conf
   '{"Rules":[{"ID":"backups","Status":"Enabled","Filter":{"Prefix":"backups/"},"Expiration":{"Days":14}}]}' >/dev/null
 
 echo "== signing secret in Parameter Store"
-aws ssm get-parameter --name "$PARAM" >/dev/null 2>&1 ||
+if ! aws ssm get-parameter --name "$PARAM" >/dev/null 2>&1; then
+  # through a private file, so that the secret is in no command line; the CLI cannot read a pipe
+  request=$(mktemp)
   head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' |
-    jq -Rc --arg n "$PARAM" '{Name:$n,Type:"SecureString",Value:.}' |
-    aws ssm put-parameter --cli-input-json file:///dev/stdin >/dev/null
+    jq -Rc --arg n "$PARAM" '{Name:$n,Type:"SecureString",Value:.}' >"$request"
+  aws ssm put-parameter --cli-input-json "file://$request" >/dev/null || { rm -f "$request"; exit 1; }
+  rm -f "$request"
+fi
 
 echo "== instance role"
 if ! aws iam get-role --role-name mina-server >/dev/null 2>&1; then
