@@ -5,15 +5,16 @@ Infrastructure for when infrastructure fails.
 MINA is an offline-first disaster communication system in development: one native C server on
 Linux io_uring and SQLite, with its application layer specified in Lean 4 and generated into C.
 
-**Status: milestones A to D done, E and F in part.** The server API works end to end, and synchronisation runs on native
-B-tree plans that are proved in Lean to equal the reference SQL, with differential tests of the
-C against that SQL and against an executable Lean oracle ([what is and is not proved](docs/PROOFS.md)). On one development machine
-over loopback, 100,000 virtual users were served on 28 % of one CPU
-([measurements and their limits](docs/BASELINE.md)); nothing larger has been run. The server serves the citizen app (`/`), the responder dashboard (`/command/`) and an
-engineering dashboard (`/observatory/`) itself; offline features need HTTPS anywhere but on
-`localhost`. See [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md); blocked work is listed in
-[docs/PENDING.md](docs/PENDING.md). A summary of what was built, measured and proved, and what
-was not, is in [docs/REPORT.md](docs/REPORT.md).
+**Status.** Live at <https://mina.shipped.live>. On one AWS vCPU with 2 GB the server held
+**200,000** virtual users with every acknowledged report synced to disk (3 minutes), and
+**250,000** for 5 minutes without syncing each commit, with no errors
+([method, failures and caveats](bench/reports/aws/README.md)). The 300,000 target was not
+reached. Synchronisation runs on native B-tree plans that are proved in Lean to equal the
+reference SQL, with differential tests of the C against that SQL and against an executable Lean
+oracle ([what is and is not proved](docs/PROOFS.md)). The server serves the citizen app (`/`),
+the responder dashboard (`/command/`) and an engineering dashboard (`/observatory/`) itself;
+offline features need HTTPS anywhere but on `localhost`. See
+[docs/REPORT.md](docs/REPORT.md) and [docs/PENDING.md](docs/PENDING.md).
 
 MINA is not a replacement for official emergency services.
 

@@ -1,6 +1,6 @@
 # MINA: project report
 
-2026-11-26. MINA is an offline-first disaster communication system: one native C server on Linux
+2026-11-26, AWS results added 2026-11-29. MINA is an offline-first disaster communication system: one native C server on Linux
 io_uring and SQLite, with its application layer specified in Lean 4, and three web applications
 it serves itself. It is a research system and **not a replacement for official emergency
 services**.
@@ -11,26 +11,46 @@ services**.
   reporter sees the result.
 - On one development laptop, over loopback, **100,000 virtual users** were served with no errors
   by a server restricted to one CPU and 2 GB.
-- The **300,000-user target has not been reached or tested**.
+- On **one AWS vCPU with 2 GB**: **200,000** users with every acknowledged event synced to disk
+  (3 minutes), and **250,000** for 5 minutes without syncing each commit, both with no errors.
+- The **300,000-user target has not been reached**: all 300,000 connected twice, and the server
+  ran out of memory seconds later.
 - Lean proves properties of a **model**. The C is tested against that model and against SQL; it
   is not proved correct.
-- It is **not ready for real use**: no HTTPS, no independent review, no field testing.
+- It is **not ready for real use**: no independent review, no field testing.
 
 ## Targets and results
 
 | Target | Goal | Result |
 |---|---|---|
-| Concurrent active users | 300,000+ | 100,000 on one machine. Not reached |
-| Throughput | 26,000 to 30,000+ requests/s | about 10,000 requests/s offered and served at 100,000 users; the maximum was not measured |
-| Servers, compute, memory | 1 server, 1 vCPU, 2 GB | one pinned laptop core (faster than a small cloud vCPU), 2 GB cgroup, peak 525 MB at 100,000 users in the heaviest runs of the current settings |
+| Concurrent active users | 300,000+ | 250,000 on AWS (`normal`), 200,000 (`full`). **Not reached** |
+| Throughput | 26,000 to 30,000+ requests/s | about 25,000 requests/s offered and served at 250,000 users; the maximum was not measured |
+| Servers, compute, memory | 1 server, 1 vCPU, 2 GB | `t3.small` with one thread and 1,906 MB; server memory peak 1,222 MB at 250,000 users |
 | Lean specification, generated C | yes | data, rules, schema, routes, serializers and tables are generated; the request handlers are a hand-written C template that the generator fills, and the transport is hand-written C |
 | Direct B-tree execution | yes | synchronisation; other reads and all writes use SQL |
 | Query acceleration | 2 to 5 times | 1.6 to 1.8 on full pages, 4.1 on small answers, 47 to 83 on empty ones, measured inside the process. Whole server: about 9 % less CPU when devices catch up on a backlog, no difference shown in the normal mix |
 | Duplicate stored events | none | none in any test |
 | Lost acknowledged events | none | none under forced crashes, or under simulated power cuts with `MINA_SYNC=full`; **the default setting loses recent ones in a power cut**; see restore below |
 | Citizen JavaScript | under 100 KB compressed | 104 KiB gzip (90 KiB brotli) with three languages, 2026-11-28: over |
-| Offline reporting | yes | yes, on `localhost` or HTTPS |
+| Offline reporting | yes | yes, on `localhost` or HTTPS (the deployment has HTTPS) |
 | Lighthouse performance | 95+ | 100 for all three applications: first screen, simulated mobile, same machine |
+
+## On AWS
+
+Server on a `t3.small` limited to one thread, two load generators, Sydney. Method, all runs,
+failures and caveats: [bench/reports/aws/README.md](../bench/reports/aws/README.md).
+
+| Users | Hold | Sync | Requests/s | Errors | p99 | CPU | Peak server memory |
+|---:|---:|---|---:|---:|---:|---:|---:|
+| 100,000 | 150 s | full | 10,004 | 0 | 23 ms | 29 % | 445 MB |
+| 200,000 | 180 s | full | 20,007 | 0 | 430 ms | 49 % | 887 MB |
+| 250,000 | 300 s | normal | 25,012 | 0 | 504 ms | 79 % | 1,222 MB |
+
+The two larger runs used a server booted with `kho=off`, with a lower kernel free reserve and
+unneeded services stopped. No TLS; delays measured inside the data centre.
+
+A live deployment is at <https://mina.shipped.live>: the same program behind nginx (HTTPS), one
+`t3.small`, nightly backups to S3, CloudWatch alarms ([deploy/README.md](../deploy/README.md)).
 
 ## What was built
 
@@ -144,7 +164,7 @@ about 27 s.
 
 | Limitation | Consequence |
 |---|---|
-| No TLS | tokens and reports are readable on the network without a proxy; offline features fail away from `localhost` |
+| No TLS in the server | it needs a proxy in front (the deployment uses nginx); load tests ran without TLS |
 | No token revocation | a leaked token works until it expires or the key is replaced |
 | The new-session limit is server-wide; the citizen limit is per identity | one abuser can block new citizens, or rotate identities |
 | Citizens may report in any area | false reports are not confined |
