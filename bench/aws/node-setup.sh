@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # First boot of a benchmark machine (user data runs it as root from a checkout):
 #   bench/aws/node-setup.sh server|generator
+# A server with PREBUILT_URL and PREBUILT_SHA256 set takes that archive of bin/ instead of
+# building: a burstable machine that must build first spends the credits it should be saving.
 # Raises the limits a few hundred thousand connections need. The machine's TCP buffer settings
 # are left at the distribution's defaults, and both the settings and the commit are recorded
 # with every result.
@@ -25,11 +27,19 @@ apt-get install -yq build-essential sqlite3 curl unzip jq
 
 case $ROLE in
   server)
+    if [ -n "${PREBUILT_URL:-}" ]; then
+      mkdir -p bin
+      curl -fsSL -o /tmp/mina-bin.tgz "$PREBUILT_URL"
+      echo "${PREBUILT_SHA256:?}  /tmp/mina-bin.tgz" | sha256sum -c -
+      tar -xzf /tmp/mina-bin.tgz -C bin
+      echo "prebuilt $PREBUILT_SHA256" >bin/ORIGIN
+    else
     [ -x "$HOME/.elan/bin/lake" ] ||
       curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
     fallocate -l 4G /swap.build && chmod 600 /swap.build && mkswap -q /swap.build && swapon /swap.build
     ./build.sh
-    swapoff /swap.build && rm -f /swap.build ;;
+    swapoff /swap.build && rm -f /swap.build
+    fi ;;
   generator)
     # the secondary private addresses EC2 assigned: configure any the image did not
     dev=$(ip -o -4 route show default | awk '{print $5; exit}')

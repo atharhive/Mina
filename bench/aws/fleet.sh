@@ -16,6 +16,9 @@
 # (HEAD, must be pushed), EVENTS, REGIONS, MINA_SYNC (full), SERVER_TYPE (t3.small). Needs the
 # instance profile made by deploy/aws-provision.sh.
 #
+# With BINARY=live (the default for a t3 server) the server under test does not build: it gets
+# the program built on the always-on server, whose checksum every step records.
+#
 # A t3 server runs with "standard" CPU credits (this account is refused "unlimited"): it starts
 # with none and earns 24 an hour. A step is refused until there is a credit for every minute of
 # it, because a server that runs out is slowed to a fifth of a core and measures nothing.
@@ -61,7 +64,7 @@ export HOME=/root
 shutdown -h +$((MAX_HOURS * 60))
 apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -yq git
 git clone '$REPO' /opt/mina-src
-cd /opt/mina-src && git checkout -q '$COMMIT' && bench/aws/node-setup.sh $role
+cd /opt/mina-src && git checkout -q '$COMMIT' && PREBUILT_URL='${PREBUILT_URL:-}' PREBUILT_SHA256='${PREBUILT_SHA256:-}' bench/aws/node-setup.sh $role
 EOF
   aws ec2 run-instances --count "$count" --image-id "$AMI" --instance-type "$type" \
     --iam-instance-profile Name=mina-server --instance-initiated-shutdown-behavior terminate \
@@ -96,6 +99,18 @@ case ${1:-} in
       echo "$id"
     }
     SGS=$(group mina-bench-server 3000 3000) SGG=$(group mina-bench-generator 0 65535)
+    BINARY=${BINARY:-$([[ $SERVER_TYPE == t* ]] && echo live || echo build)}
+    PREBUILT_URL= PREBUILT_SHA256=
+    if [ "$BINARY" = live ]; then
+      live=$(aws ec2 describe-instances --filters Name=tag:Name,Values=mina-server Name=instance-state-name,Values=running --query 'Reservations[0].Instances[0].InstanceId' --output text)
+      [ "$live" != None ] || { echo "no always-on server to take the program from: BINARY=build" >&2; exit 1; }
+      object="s3://mina-backup-$(aws sts get-caller-identity --query Account --output text)-$AWS_REGION/backups/bench/mina-bin.tgz"
+      echo "== taking the program from the always-on server"
+      built=$(remote "$live" "set -e; . /etc/mina/backup.env; tar -C /opt/mina/bin -czf /tmp/mina-bin.tgz mina-server mina-admin; aws s3 cp --region $AWS_REGION --only-show-errors /tmp/mina-bin.tgz $object; sha256sum /tmp/mina-bin.tgz | cut -d' ' -f1; cd /opt/mina-src && git -c safe.directory=/opt/mina-src rev-parse --short HEAD")
+      PREBUILT_SHA256=$(sed -n 1p <<<"$built")
+      echo "built at commit $(sed -n 2p <<<"$built"), sha256 $PREBUILT_SHA256"
+      PREBUILT_URL=$(aws s3 presign "$object" --expires-in 3600)
+    fi
     echo "== launching in $ZONE; they terminate by themselves after $MAX_HOURS h"
     credits=(); [[ $SERVER_TYPE != t* ]] || credits=(--credit-specification CpuCredits=standard)
     launch server 1 "$SERVER_TYPE" --cpu-options CoreCount=1,ThreadsPerCore=1 "${credits[@]}" \
@@ -124,7 +139,7 @@ case ${1:-} in
     echo "ready: https://$AWS_REGION.console.aws.amazon.com/cloudwatch/home?region=$AWS_REGION#dashboards/dashboard/mina-bench" ;;
 
   step)
-    [ $# = 5 ] || { sed -n '2,22p' "$0"; exit 2; }
+    [ $# = 5 ] || { sed -n '2,25p' "$0"; exit 2; }
     USERS=$2 RAMP=$3 HOLD=$4 DOWN=$5
     SERVER=$(ids server); mapfile -t GENS < <(ids generator)
     [ -n "$SERVER" ] && [ ${#GENS[@]} = $GENERATORS ] || { echo "the fleet is not complete: $0 status" >&2; exit 1; }
@@ -164,7 +179,7 @@ case ${1:-} in
     remote "$SERVER" "tail -c 20000 /var/log/mina-bench.log" >"$run/server.log"
     aws ec2 describe-instances --filters Name=tag-key,Values=mina-bench Name=instance-state-name,Values=running \
       --query 'Reservations[].Instances[].{id:InstanceId,type:InstanceType,zone:Placement.AvailabilityZone,cores:CpuOptions.CoreCount,threads:CpuOptions.ThreadsPerCore,launched:LaunchTime,image:ImageId}' >"$run/instances.json"
-    printf 'server CPU credits before: %s\n' "$balance" >"$run/credits.txt"
+    printf 'server CPU credits before: %s\nserver program: %s\n' "$balance" "$(remote "$SERVER" 'cat /opt/mina-src/bin/ORIGIN 2>/dev/null || echo built on this machine; sha256sum /opt/mina-src/bin/mina-server')" >"$run/credits.txt"
     printf 'command: bench/aws/fleet.sh step %s %s %s %s\nrepository: %s\nregion: %s\nfinished: %s\nmeasured on server: %s\nserver at end: %s\n' \
       "$USERS" "$RAMP" "$HOLD" "$DOWN" "$REPO" "$AWS_REGION" "$(date -u +%FT%TZ)" "$measured" "$stopped" >"$run/run.txt"
     jq -nc --argjson g "$results" --argjson m "$measured" --argjson s "$stopped" --arg date "$(date -u +%FT%TZ)" --arg region "$AWS_REGION" --arg gen "$GEN_TYPE" '
@@ -209,5 +224,5 @@ case ${1:-} in
   status)
     aws ec2 describe-instances --filters Name=tag-key,Values=mina-bench Name=instance-state-name,Values=pending,running,stopping,stopped \
       --query 'Reservations[].Instances[].[InstanceId,Tags[?Key==`mina-bench`]|[0].Value,InstanceType,State.Name,LaunchTime]' --output table ;;
-  *) sed -n '2,22p' "$0"; exit 2 ;;
+  *) sed -n '2,25p' "$0"; exit 2 ;;
 esac
