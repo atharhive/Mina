@@ -45,7 +45,7 @@ case ${1:-} in
     while sleep 5; do
       read -r busy1 idle1 < <(awk '/^cpu /{print $2+$3+$4+$7+$8+$9, $5+$6}' /proc/stat); used1=$(cpu usage_usec); at1=$(date +%s%N)
       read -r sockets pages < <(awk '$1=="TCP:"{for(i=2;i<NF;i+=2){if($i=="inuse")n=$(i+1); if($i=="mem")m=$(i+1)} print n, m}' /proc/net/sockstat)
-      echo "$(date -u +%T),$sockets,$((pages * 4096 / 1048576)),$(((used1 - used) * 100000 / (at1 - at))),$(((busy1 - busy) * 100 / (busy1 - busy + idle1 - idle + 1))),$(($(mem MemTotal) - $(mem MemAvailable)))" >>$TIMELINE
+      echo "$(date -u +%FT%TZ),$sockets,$((pages * 4096 / 1048576)),$(((used1 - used) * 100000 / (at1 - at))),$(((busy1 - busy) * 100 / (busy1 - busy + idle1 - idle + 1))),$(($(mem MemTotal) - $(mem MemAvailable)))" >>$TIMELINE
       busy=$busy1 idle=$idle1 used=$used1 at=$at1
     done ;;
   measure)

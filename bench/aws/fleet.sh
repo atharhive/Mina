@@ -108,7 +108,20 @@ case ${1:-} in
       aws ec2 wait instance-status-ok --instance-ids "$id"
       remote "$id" 'for i in $(seq 170); do [ -f /run/mina-ready ] && exit 0; grep -q "scripts-user.*FAIL\|Failed to run module" /var/log/cloud-init.log && break; sleep 10; done; tail -40 /var/log/mina-setup.log >&2; exit 1'
     done
-    echo "ready" ;;
+    # one page in the console for the run: AWS's own figures once a minute, and the server's
+    # timeline, which "step" uploads when it ends (so that publishing costs the server nothing)
+    server=$(ids server) gens=$(ids generator | jq -Rsc 'split("\n") | map(select(length > 0))')
+    aws cloudwatch put-dashboard --dashboard-name mina-bench --dashboard-body "$(jq -nc --arg s "$server" --argjson g "$gens" --arg r "$AWS_REGION" '
+      def w($x; $y; $title; $period; $m): {type:"metric",x:$x,y:$y,width:12,height:6,properties:{title:$title,region:$r,period:$period,stat:"Average",metrics:$m}};
+      def ec2($name): [["AWS/EC2",$name,"InstanceId",$s,{label:"server"}]] + [$g | to_entries[] | ["AWS/EC2",$name,"InstanceId",.value,{label:"generator \(.key + 1)"}]];
+      {widgets:[
+        w(0;0;"Open sockets on the server";60;[["MINA/Bench","Sockets"]]),
+        w(12;0;"Server CPU, % of one core (measured on the server)";60;[["MINA/Bench","ServerCpuPercent"]]),
+        w(0;6;"Server memory used, MB";60;[["MINA/Bench","MemoryUsedMB"]]),
+        w(12;6;"CPU % (EC2)";60;ec2("CPUUtilization")),
+        w(0;12;"Packets received (EC2)";60;ec2("NetworkPacketsIn")),
+        w(12;12;"Server CPU credits";300;[["AWS/EC2","CPUCreditBalance","InstanceId",$s]])]}')" >/dev/null
+    echo "ready: https://$AWS_REGION.console.aws.amazon.com/cloudwatch/home?region=$AWS_REGION#dashboards/dashboard/mina-bench" ;;
 
   step)
     [ $# = 5 ] || { sed -n '2,22p' "$0"; exit 2; }
@@ -167,6 +180,7 @@ case ${1:-} in
       | .events_stored = .events_at_end - .events_at_start' >"$run/summary.json.tmp"
     jq . "$run/summary.json.tmp" >"$run/summary.json" && jq -c . "$run/summary.json.tmp" >>bench/reports/aws-steps.jsonl && rm "$run/summary.json.tmp"
     (cd "$run" && sha256sum generator-*.log timeline.csv server.log instances.json run.txt credits.txt summary.json >SHA256SUMS)
+    bench/aws/publish.sh "$run/timeline.csv" || echo "the timeline was not published to CloudWatch" >&2
     jq 'del(.per_generator)' "$run/summary.json"
     echo "evidence: $run" ;;
 
