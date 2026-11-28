@@ -52,7 +52,8 @@ Synchronisation reads come from native B-tree plans, everything else from SQL. W
 sends them from read-only memory, without copies or file access, for a `GET` that matches no API
 route. A path ending in `/` means that directory's `index.html`; otherwise paths match exactly. Files under `assets/` carry a hash in their name and are cached for
 good; the others are revalidated by entity tag. Responses set a same-origin content security
-policy. A plain `./build.sh` embeds nothing.
+policy (the responder dashboard may also fetch map pictures, see below). A plain `./build.sh`
+embeds nothing.
 
 Both apps share one client library (`frontend/shared`): the protocol generated from the
 specification, an outbox in IndexedDB, cursor synchronisation, and for responders the incident
@@ -67,7 +68,8 @@ separately from the live figures.
 | Languages | English, Hindi, Marathi: the phone's language at first, then the reader's choice, kept on the phone | English |
 | Identity | a session the server issues when first needed | a token from `mina-admin`; signing out erases the device's data |
 | Offline | opens and records reports without a network (service worker) | opens without a network and shows what it holds (its own service worker); actions wait |
-| Long lists | 50 reports, 20 alerts | 200 incidents at a time, in priority order; positions clustered to at most one marker per grid cell, without a map background |
+| Long lists | 50 reports, 20 alerts | 200 incidents at a time, in priority order; positions clustered to at most one marker per grid cell |
+| Map | none | optional street map (Leaflet, OpenStreetMap tiles), off until chosen; the only requests to another server, zoom 10 and closer; the dot plot and the list work without it |
 
 ## Measurements the server keeps
 

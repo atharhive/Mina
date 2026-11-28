@@ -120,3 +120,37 @@ test("a responder handles incidents of their region", async ({ page, context }) 
   }))).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test("a street map is optional, fetches nothing until asked for, and tells the tile server nothing but our address", async ({ page, context }) => {
+  const tiles: string[] = [], referers = new Set<string>(), violations: string[] = [];
+  page.on("console", (m) => { if (m.text().includes("Content Security Policy")) violations.push(m.text()); });
+  // never the real tile server from a test
+  await context.route("https://tile.openstreetmap.org/**", async (route) => {
+    tiles.push(new URL(route.request().url()).pathname);
+    referers.add((await route.request().allHeaders())["referer"] ?? "none");
+    await route.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGN4+/btfwAIsgNZPEk4swAAAABJRU5ErkJggg==", "base64") });
+  });
+  await page.goto("/command/");
+  await page.getByLabel("Access token").fill(token("--sub", "51", "--role", "responder", "--regions", "7"));
+  await page.getByRole("button", { name: "Sign in" }).click();
+  const positions = page.getByRole("region", { name: "Incident positions" });
+  await expect(positions.getByRole("group", { name: "Unresolved incidents by position" })).toBeVisible();
+  expect(tiles).toEqual([]);                                                 // nothing leaves until asked
+
+  await positions.getByRole("button", { name: "Street map" }).click();
+  await expect(positions.getByRole("link", { name: "OpenStreetMap" })).toBeVisible();
+  await expect.poll(() => tiles.length).toBeGreaterThan(0);
+  expect([...referers]).toEqual([`${base}/`]);
+  const zooms = tiles.map((t) => Number(t.split("/")[1]));
+  expect(Math.min(...zooms), "no view wide enough to show national borders").toBeGreaterThanOrEqual(10);
+
+  await page.reload();                                                       // the choice is kept
+  await expect(positions.getByRole("link", { name: "OpenStreetMap" })).toBeVisible();
+  await positions.getByRole("button", { name: "Dots only" }).click();
+  await expect(positions.getByRole("group", { name: "Unresolved incidents by position" })).toBeVisible();
+  expect(violations).toEqual([]);
+
+  const policy = async (path: string) => (await context.request.get(path)).headers()["content-security-policy"];
+  expect(await policy("/command/")).toContain("img-src 'self' data: https://tile.openstreetmap.org");
+  expect(await policy("/"), "the citizen app talks to no other server").not.toContain("openstreetmap");
+});

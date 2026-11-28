@@ -12,8 +12,10 @@ const TYPES = {
   ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json", ".json": "application/json",
   ".png": "image/png", ".ico": "image/x-icon", ".woff2": "font/woff2", ".txt": "text/plain; charset=utf-8",
 };
-const SECURITY =
-  "Content-Security-Policy: default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'\r\n" +
+// Only the responder dashboard may fetch pictures from elsewhere: its optional street map.
+const security = (file) =>
+  "Content-Security-Policy: default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'" +
+  (file.startsWith("command/") ? "; img-src 'self' data: https://tile.openstreetmap.org" : "") + "\r\n" +
   "X-Content-Type-Options: nosniff\r\nReferrer-Policy: no-referrer\r\n";
 
 const root = process.argv[2];
@@ -36,7 +38,7 @@ files.forEach((file, i) => {
   const etag = `W/"${createHash("sha256").update(body).digest("hex").slice(0, 16)}"`;
   const common = `ETag: ${etag}\r\nCache-Control: ${cache}\r\nVary: Accept-Encoding\r\n`;
   const response = (encoding, data) => Buffer.concat([Buffer.from(
-    `HTTP/1.1 200 OK\r\nContent-Type: ${type}\r\n${common}${SECURITY}` +
+    `HTTP/1.1 200 OK\r\nContent-Type: ${type}\r\n${common}${security(file)}` +
     (encoding ? `Content-Encoding: ${encoding}\r\n` : "") + `Content-Length: ${data.length}\r\n\r\n`), data]);
   const variant = (suffix, encoding, data) => {
     if (data.length >= body.length) return "{0, 0}";

@@ -164,7 +164,7 @@ about 27 s.
 | Power cuts on real hardware | simulated in a virtual machine only |
 | Reserved capacity for emergency writes (`reserve_safe`) and congestion control | not built or proved |
 | Native plans for incident reads and duplicate lookup | not built; no measured need yet |
-| Map background, translations | blocked on choices |
+| Own map tiles, checked translations | the street map uses OpenStreetMap's public tiles (light use only); Hindi and Marathi await a speaker's check |
 | Server-side request latency, queue and buffer occupancy over time | the Observatory shows batch times and exhaustion counts instead |
 
 ## Defects found and fixed along the way
