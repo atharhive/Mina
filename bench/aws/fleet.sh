@@ -11,8 +11,9 @@
 # A step appends one JSON line to bench/reports/aws-steps.jsonl and keeps its evidence in
 # bench/reports/aws/<time>-<users>/: what every machine printed, the server's log, a timeline,
 # the instances as AWS describes them, and checksums. Env: AWS_REGION (ap-southeast-2),
-# GENERATORS (2: with three addresses each, up to about 380,000 connections, and 8 vCPUs in
-# all beside the always-on server), GEN_TYPE (c7i-flex.large), MAX_HOURS (2), REPO, COMMIT
+# GENERATORS (2: with ten addresses each; a load generator slows to a crawl once half the
+# ports of its addresses are taken, so that is up to about 320,000 connections each; 8 vCPUs
+# in all beside the always-on server), GEN_TYPE (c7i-flex.large), MAX_HOURS (2), REPO, COMMIT
 # (HEAD, must be pushed), EVENTS, REGIONS, MINA_SYNC (full), SERVER_TYPE (t3.small). Needs the
 # instance profile made by deploy/aws-provision.sh.
 #
@@ -116,13 +117,25 @@ case ${1:-} in
     launch server 1 "$SERVER_TYPE" --cpu-options CoreCount=1,ThreadsPerCore=1 "${credits[@]}" \
       --network-interfaces "DeviceIndex=0,SubnetId=$SUBNET,Groups=$SGS,AssociatePublicIpAddress=true"
     launch generator $GENERATORS "$GEN_TYPE" \
-      --network-interfaces "DeviceIndex=0,SubnetId=$SUBNET,Groups=$SGG,AssociatePublicIpAddress=true,SecondaryPrivateIpAddressCount=2" ||
+      --network-interfaces "DeviceIndex=0,SubnetId=$SUBNET,Groups=$SGG,AssociatePublicIpAddress=true,SecondaryPrivateIpAddressCount=9" ||
       { echo "generators failed to launch; run '$0 down'" >&2; exit 1; }
     for id in $(ids server) $(ids generator); do
       echo "== waiting for $id"
       aws ec2 wait instance-status-ok --instance-ids "$id"
       remote "$id" 'for i in $(seq 170); do [ -f /run/mina-ready ] && exit 0; grep -q "scripts-user.*FAIL\|Failed to run module" /var/log/cloud-init.log && break; sleep 10; done; tail -40 /var/log/mina-setup.log >&2; exit 1'
     done
+    # The image's kernel keeps about 400 MB of a 2 GB machine for handing memory to a new kernel
+    # (KHO). Sockets cannot use it: a server ran out at 242,000 connections with it reserved.
+    server=$(ids server)
+    echo "== rebooting the server without the kernel's handover reservation"
+    deadline=$(($(date +%s) + MAX_HOURS * 3600 - 600))
+    remote "$server" 'echo "GRUB_CMDLINE_LINUX_DEFAULT=\"\$GRUB_CMDLINE_LINUX_DEFAULT kho=off\"" >/etc/default/grub.d/90-mina-bench.cfg && update-grub >/dev/null 2>&1'
+    aws ec2 reboot-instances --instance-ids "$server"
+    sleep 45
+    for _ in $(seq 40); do [ "$(remote "$server" 'grep -q kho=off /proc/cmdline && echo yes' 2>/dev/null)" = yes ] && break; sleep 8; done
+    # the reboot cancelled the machine's own end: set it again
+    left=$(((deadline - $(date +%s)) / 60))
+    remote "$server" "grep -q kho=off /proc/cmdline && shutdown -h +$((left > 1 ? left : 1))"
     # one page in the console for the run: AWS's own figures once a minute, and the server's
     # timeline, which "step" uploads when it ends (so that publishing costs the server nothing)
     server=$(ids server) gens=$(ids generator | jq -Rsc 'split("\n") | map(select(length > 0))')
@@ -139,7 +152,7 @@ case ${1:-} in
     echo "ready: https://$AWS_REGION.console.aws.amazon.com/cloudwatch/home?region=$AWS_REGION#dashboards/dashboard/mina-bench" ;;
 
   step)
-    [ $# = 5 ] || { sed -n '2,25p' "$0"; exit 2; }
+    [ $# = 5 ] || { sed -n '2,26p' "$0"; exit 2; }
     USERS=$2 RAMP=$3 HOLD=$4 DOWN=$5
     SERVER=$(ids server); mapfile -t GENS < <(ids generator)
     [ -n "$SERVER" ] && [ ${#GENS[@]} = $GENERATORS ] || { echo "the fleet is not complete: $0 status" >&2; exit 1; }
@@ -226,5 +239,5 @@ case ${1:-} in
   status)
     aws ec2 describe-instances --filters Name=tag-key,Values=mina-bench Name=instance-state-name,Values=pending,running,stopping,stopped \
       --query 'Reservations[].Instances[].[InstanceId,Tags[?Key==`mina-bench`]|[0].Value,InstanceType,State.Name,LaunchTime]' --output table ;;
-  *) sed -n '2,25p' "$0"; exit 2 ;;
+  *) sed -n '2,26p' "$0"; exit 2 ;;
 esac
