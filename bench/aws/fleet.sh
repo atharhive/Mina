@@ -136,6 +136,7 @@ case ${1:-} in
     # the reboot cancelled the machine's own end: set it again
     left=$(((deadline - $(date +%s)) / 60))
     remote "$server" "grep -q kho=off /proc/cmdline && shutdown -h +$((left > 1 ? left : 1))"
+    remote "$server" "cd /opt/mina-src && bench/aws/server-memory.sh"
     # one page in the console for the run: AWS's own figures once a minute, and the server's
     # timeline, which "step" uploads when it ends (so that publishing costs the server nothing)
     server=$(ids server) gens=$(ids generator | jq -Rsc 'split("\n") | map(select(length > 0))')
