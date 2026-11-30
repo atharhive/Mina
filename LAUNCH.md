@@ -1,8 +1,8 @@
 # Launch handoff
 
-What is done in the repository, and the few steps only the owner can do. No issues were opened as
-part of this launch, by instruction; the good-first-issues item is deliberately omitted and the
-repository points contributors at the implementation plan instead.
+What is done in the repository, and the few steps only the owner can do. No issues were opened for
+this launch: the good-first-issues item is deliberately omitted and the repository points
+contributors at the implementation plan instead.
 
 ## Done in the tree
 
@@ -17,9 +17,11 @@ repository points contributors at the implementation plan instead.
 - `CODE_OF_CONDUCT.md`, issue forms, issue chooser and pull request template.
 - `.github/workflows/ci.yml`: runtime unit tests under ASan and UBSan, and the web typecheck plus
   the four shared engine test files. The integration test that needs a built server is run
-  locally by `pnpm test`, because CI does not build Lean or the server.
+  locally by `pnpm test`, because CI does not build Lean or the server. Both jobs are green on
+  the first run: <https://github.com/atharhive/Mina/actions/workflows/ci.yml>.
 - `docs/SHOW_HN.md` draft.
 - Repository description, homepage, topics and Discussions.
+- Release `v0.1.0` with the banner and social card attached as assets.
 
 ## Owner steps
 
@@ -27,15 +29,12 @@ repository points contributors at the implementation plan instead.
    <https://github.com/atharhive/Mina/settings>, scroll to Social preview, upload
    `assets/images/social-preview.png` (1280x640).
 2. **Pin the repository** on the profile, above the older pinned projects.
-3. **Check the first CI run** at
-   <https://github.com/atharhive/Mina/actions/workflows/ci.yml>. Both jobs must be green before
-   the badge is believed.
-4. **Post the Show HN draft** from `docs/SHOW_HN.md` on a weekday morning, US Pacific time, and
+3. **Post the Show HN draft** from `docs/SHOW_HN.md` on a weekday morning, US Pacific time, and
    stay in the thread for the first four hours.
-5. **Optional: a demo video.** A 60 to 90 second recording of the citizen app filing a report in
+4. **Optional: a demo video.** A 60 to 90 second recording of the citizen app filing a report in
    airplane mode, reconnecting, and the responder resolving it. Attach it to the release and add
    it under the hero image.
-6. **Good first issues.** Not opened, by instruction. When wanted, the first three are: add a
+5. **Good first issues.** Not opened for this launch. When wanted, the first three are: add a
    `--json` flag to `mina-admin token`, add a Hindi string review checklist to
    `docs/PENDING.md`, and document the Observatory's counters in `docs/ARCHITECTURE.md`.
 
