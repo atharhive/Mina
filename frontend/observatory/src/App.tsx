@@ -1,6 +1,5 @@
 import { ROLE, readToken } from "@mina/shared";
 import { useState, type FormEvent } from "react";
-import { Explain, TOPICS } from "./Explain";
 import { Live } from "./Live";
 import { Proved, Recorded } from "./Recorded";
 import { useReadings } from "./useReadings";
@@ -14,12 +13,8 @@ export function App() {
         <h1 className="text-2xl font-bold tracking-tight">MINA Observatory</h1>
         {token && <button className="text-sm underline" onClick={() => setToken("")}>Disconnect</button>}
       </header>
-      <nav aria-label="Topics" className="flex flex-wrap gap-2">
-        {TOPICS.map(([id, name]) => <a key={id} href={`#${id}`} className="press border border-ink px-3 py-1 text-sm font-semibold hover:bg-ink hover:text-paper">{name}</a>)}
-      </nav>
       <main className="space-y-8">
         {token ? <Connected token={token} /> : <Connect onToken={setToken} />}
-        <Explain />
         <Recorded />
         <Proved />
       </main>

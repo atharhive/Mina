@@ -21,22 +21,6 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => { server?.kill(); rmSync(dir, { recursive: true, force: true }); });
 
-test("explains how the server works, topic by topic, without a token", async ({ page }) => {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => { if (m.text().includes("Content Security Policy")) errors.push(m.text()); });
-  await page.goto("/observatory/");
-  const how = page.getByRole("region", { name: "How it works" });
-  for (const topic of ["The life of a request", "Prove it, then skip it", "One thread, many connections", "Many requests, one commit",
-    "Nothing new? Almost no work", "How the load grows", "Built to stay up", "What broke, and the fix", "Build your own on it"])
-    await expect(how.getByRole("heading", { name: topic })).toBeVisible();
-  await expect(how.getByRole("img", { name: /Server CPU/ })).toContainText("250,000");
-  await expect(how.getByRole("img", { name: /Server memory/ })).toContainText("1,222 MB");
-  await page.getByRole("navigation", { name: "Topics" }).getByRole("link", { name: "Load" }).click();
-  await expect(how.getByRole("heading", { name: "How the load grows" })).toBeInViewport();
-  expect(errors).toEqual([]);
-});
-
 test("shows live measurements, apart from recorded benchmarks", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
