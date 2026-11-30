@@ -1,10 +1,6 @@
 import { VERIFIED } from "@mina/shared";
-import report from "../../../bench/reports/2026-11-26-mina-load.jsonl?raw";
 import awsReport from "../../../bench/reports/aws-steps.jsonl?raw";
 import { one, whole } from "./format";
-
-interface Run { commit: string; mode: string; users: number; hold_s: number; nominal_rps: number; achieved_rps: number; p50_ms: number; p99_ms: number; server_cpu_pct: number; cpu_us_per_request: number; mem_peak_mb: number }
-const [about, ...runs] = report.trim().split("\n").map((line) => JSON.parse(line));
 
 interface AwsRun { users: number; durability: string; hold_s: number; nominal_rps: number; achieved_rps: number; errors_in_hold: number; open_conns_min_in_hold: number; p50_ms_worst: number; p99_ms_worst: number; server_cpu_pct: number; server_peak_mb: number }
 /** The runs that pass: no errors, and every connection open for the whole measured period. */
@@ -36,12 +32,6 @@ export function Recorded() {
         rows={aws.map((r) => ({ key: `${r.users}-${r.durability}`, cells: [whole(r.users), r.durability, `${r.hold_s} s`, `${whole(r.achieved_rps)} of ${whole(r.nominal_rps)}`, whole(r.errors_in_hold),
           one(r.p50_ms_worst), whole(r.p99_ms_worst), one(r.server_cpu_pct), whole(r.server_peak_mb)] }))} />
       <p className="text-sm text-muted"><b>full</b>: every commit synced to disk before the answer. <b>normal</b>: not each commit, so a power cut can lose recently acknowledged events. 300,000 users was not sustained: all connected, and the server ran out of memory seconds later. Three runs whose delays came from the load generator are left out (bench/reports/aws/README.md).</p>
-      <h3 className="pt-2 text-sm font-semibold">On one laptop</h3>
-      <p className="text-sm text-muted">{(about as { environment: string }).environment}</p>
-      <Table name="On one laptop" headers={["Users", "Build", "Reads", "Hold", "Requests/s of offered", "p50 ms", "p99 ms", "CPU %", "us per request", "Peak MB"]}
-        rows={(runs as Run[]).map((r) => ({ key: `${r.commit}-${r.mode}-${r.users}`, cells: [whole(r.users), r.commit, r.mode, `${r.hold_s} s`, `${whole(r.achieved_rps)} of ${whole(r.nominal_rps)}`, r.p50_ms.toFixed(2), r.p99_ms.toFixed(2),
-          one(r.server_cpu_pct), one(r.cpu_us_per_request), whole(r.mem_peak_mb)] }))} />
-      <p className="text-sm text-muted">Builds c75adc8 and 5b30529 differ by one fix to the event insert (docs/OPTIMIZATION_LOG.md).</p>
     </section>
   );
 }
