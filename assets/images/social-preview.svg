@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="MINA launch card">
+
+  <defs>
+    <pattern id="dots" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="1.5" cy="1.5" r="1" fill="#d8cebd" opacity="0.55"/>
+    </pattern>
+    <g id="logo">
+      <rect width="64" height="64" fill="#1f1b16"/>
+      <path d="M14 46V18h6l12 17 12-17h6v28h-7V31L32 46 21 31v15z" fill="#f6f1e8"/>
+    </g>
+    <g id="arcs">
+      <path d="M0 -46 A46 46 0 0 1 0 46" fill="none" stroke="#1d5f73" stroke-width="2.5" opacity="0.75"/>
+      <path d="M0 -78 A78 78 0 0 1 0 78" fill="none" stroke="#1d5f73" stroke-width="2.5" opacity="0.45"/>
+      <path d="M0 -110 A110 110 0 0 1 0 110" fill="none" stroke="#1d5f73" stroke-width="2.5" opacity="0.26"/>
+      <path d="M0 -142 A142 142 0 0 1 0 142" fill="none" stroke="#1d5f73" stroke-width="2.5" opacity="0.14"/>
+    </g>
+  </defs>
+
+  <rect width="1280" height="640" fill="#f6f1e8"/>
+  <rect width="1280" height="640" fill="url(#dots)"/>
+  <g transform="translate(40 104)">
+    <rect width="1200" height="400" fill="#f6f1e8"/>
+    <rect width="1200" height="400" fill="url(#dots)"/>
+    <rect x="16" y="16" width="1168" height="368" fill="none" stroke="#1f1b16" stroke-width="1.25"/>
+    <rect x="24" y="24" width="1152" height="352" fill="none" stroke="#d8cebd" stroke-width="1"/>
+
+    <use href="#logo" x="56" y="56" width="88" height="88"/>
+
+    <text x="176" y="124" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', 'DejaVu Sans', sans-serif" font-size="78" font-weight="700"
+          letter-spacing="5" fill="#1f1b16">MINA</text>
+    <text x="178" y="157" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace" font-size="13.5" letter-spacing="3.6"
+          fill="#5c5348">OFFLINE-FIRST DISASTER COMMUNICATION</text>
+
+    <rect x="56" y="196" width="6" height="82" fill="#a8201a"/>
+    <text x="78" y="222" font-family="Georgia, 'Liberation Serif', 'DejaVu Serif', serif" font-size="23" font-style="italic"
+          fill="#1f1b16">Infrastructure for when infrastructure fails.</text>
+    <text x="78" y="250" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace" font-size="12.5" letter-spacing="1.4"
+          fill="#5c5348">ONE C SERVER. NO CLOUD. NO ACCOUNT.</text>
+    <text x="78" y="270" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace" font-size="12.5" letter-spacing="1.4"
+          fill="#5c5348">REPORTS SYNC WHEN THE NETWORK RETURNS.</text>
+
+    <line x1="852" y1="60" x2="852" y2="292" stroke="#d8cebd" stroke-width="1"/>
+    <g transform="translate(1116 176)">
+      <g transform="scale(-1 1)"><use href="#arcs"/></g>
+    </g>
+    <circle cx="1116" cy="176" r="5" fill="#a8201a"/>
+
+    <text x="1144" y="92" text-anchor="end" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace" font-size="11.5"
+          letter-spacing="2.6" fill="#5c5348">MEASURED ON AWS, 28 NOV 2026</text>
+    <text x="1144" y="164" text-anchor="end" font-family="'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', 'DejaVu Sans', sans-serif" font-size="66"
+          font-weight="700" letter-spacing="-1" fill="#1f1b16">200,000</text>
+    <text x="1144" y="192" text-anchor="end" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace" font-size="13"
+          letter-spacing="1.6" fill="#5c5348">USERS ON ONE vCPU AND 2 GB</text>
+    <rect x="944" y="208" width="200" height="3" fill="#a8201a"/>
+    <text x="1144" y="234" text-anchor="end" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace" font-size="12.5"
+          letter-spacing="0.8" fill="#5c5348">every acknowledgement synced to disk</text>
+    <text x="1144" y="256" text-anchor="end" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace" font-size="12.5"
+          letter-spacing="0.8" fill="#5c5348">250,000 for five minutes, no errors</text>
+    <text x="1144" y="278" text-anchor="end" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace" font-size="12.5"
+          letter-spacing="0.8" fill="#1d6b41">zero acknowledged events lost</text>
+
+    <line x1="56" y1="312" x2="1144" y2="312" stroke="#1f1b16" stroke-width="1.5"/>
+    <text x="56" y="340" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace" font-size="12" letter-spacing="1.8"
+          fill="#1f1b16">mina.shipped.live</text>
+    <text x="600" y="340" text-anchor="middle" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace" font-size="12"
+          letter-spacing="2.2" fill="#5c5348">C ON IO_URING AND SQLITE · SPECIFIED IN LEAN 4 · GENERATED INTO C</text>
+    <rect x="1060" y="324" width="84" height="24" fill="#a8201a"/>
+    <text x="1102" y="341" text-anchor="middle" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace" font-size="12"
+          letter-spacing="1.4" fill="#f6f1e8">AGPL-3.0</text>
+</g>
+  <text x="640" y="580" text-anchor="middle" font-family="'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', 'DejaVu Sans Mono', monospace" font-size="12"
+        letter-spacing="3" fill="#5c5348">OPEN SOURCE · AGPL-3.0 · MINA.SHIPPED.LIVE</text>
+</svg>
