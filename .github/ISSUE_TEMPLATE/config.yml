@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security vulnerability
+    url: https://github.com/atharhive/Mina/security/advisories/new
+    about: Report privately. Do not open a public issue for a vulnerability.
+  - name: Question or design discussion
+    url: https://github.com/atharhive/Mina/discussions
+    about: Ask about the architecture, the proofs, a deployment or a benchmark.

@@ -1,0 +1,71 @@
+name: Bug report
+description: Something in the server, the specification or the web applications is wrong.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not report a security vulnerability here. Use the private advisory form linked from
+        SECURITY.md. Never test against the live deployment.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you expected, what happened instead, and why it matters.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Smallest reproduction
+      description: The exact commands, request bodies or inputs. A failing test is ideal.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: The full error, assertion or log lines, not a summary.
+      render: shell
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - runtime (C transport, HTTP, JSON, tokens, buffers)
+        - generated layer (gen/)
+        - Lean specification (spec/)
+        - responder or citizen web app
+        - backup and restore
+        - deploy
+        - benchmarks or load generator
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit
+      description: The commit you built (`git rev-parse HEAD`).
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Kernel version, CPU, compiler, Lean toolchain, SQLite version, Node and pnpm if web.
+      placeholder: Linux 6.8, x86-64, clang 18, Lean 4.35.0, SQLite 3.54.1
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I ran the gate listed in CONTRIBUTING.md for this area.
+          required: true
+        - label: I searched existing issues for the same problem.
+          required: true
+        - label: This is not a security vulnerability.
+          required: true

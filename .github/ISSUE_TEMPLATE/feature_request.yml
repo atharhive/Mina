@@ -1,0 +1,60 @@
+name: Feature request
+description: Propose a change to the server, the specification, the applications or the operations.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        MINA has hard constraints: one writer, append-only events, a generated application layer,
+        and no response or query-result cache. A proposal that breaks one of them needs a proof
+        or a measurement, not only an argument.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What a user, responder or operator cannot do today, and how you know.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: The proposal
+      description: What should change, and which files or modules it touches.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Including doing nothing, and why it is worse.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      multiple: true
+      options:
+        - runtime (C transport, HTTP, JSON, tokens, buffers)
+        - generated layer (gen/)
+        - Lean specification (spec/)
+        - citizen app
+        - responder dashboard
+        - Observatory
+        - backup and restore
+        - deploy
+        - benchmarks or load generator
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence or measurement
+      description: A failing request, a profile, a load step, or the theorem you expect to prove.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I read docs/IMPLEMENTATION_PLAN.md and docs/PENDING.md and this is not already listed.
+          required: true
+        - label: This does not require a breaking change to the API in v1.
+          required: false
