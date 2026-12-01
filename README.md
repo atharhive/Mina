@@ -1,6 +1,8 @@
 # MINA
 
-**Offline-first disaster communication.** One native C server on Linux `io_uring` and SQLite, with its application layer specified in Lean 4 and generated into C. Reports survive the network; acknowledgements survive the power cut.
+**Infrastructure for when infrastructure fails.**
+
+An experiment: use mathematics to find the work a server never needs to do, then see how far one small machine goes. The application is specified in **Lean 4**, generated into **C**, and served by one process on Linux `io_uring` and SQLite. Its first application is offline-first disaster communication.
 
 [![Live](https://img.shields.io/badge/live-mina.shipped.live-1d5f73?style=flat-square&labelColor=1f1b16)](https://mina.shipped.live)
 ![Runtime](https://img.shields.io/badge/runtime-C%20and%20io__uring-1f1b16?style=flat-square&labelColor=f6f1e8)
@@ -12,64 +14,351 @@
 
 ![MINA: offline-first disaster communication](assets/images/banner.svg)
 
-Try it at **<https://mina.shipped.live>**. Report an emergency at `/`, respond at `/command/`, watch the server at `/observatory/`.
+| One AWS `t3.small`: 1 vCPU, 2 GB | Result |
+|---|---|
+| **250,000** simulated concurrent users, 5 minutes | about **25,000 requests/s**, **zero errors**, without syncing every commit |
+| **200,000** users, 3 minutes, **full durability** | about 20,000 requests/s, zero errors, every commit synced before the answer |
+| **300,000** users | **not sustained**: all connected, then the machine ran out of memory |
+
+Try it at **<https://mina.shipped.live>**: report an emergency at `/`, respond at `/command/`, watch the server at `/observatory/`.
 
 ```bash
 git clone https://github.com/atharhive/Mina.git && cd Mina && ./build.sh && tests/unit.sh
 ```
 
-The first build downloads the pinned Lean toolchain and the SQLite amalgamation, then checks the
-proofs; allow five to ten minutes on a laptop.
+The first build downloads the pinned Lean toolchain and the SQLite amalgamation, then checks the proofs; allow five to ten minutes on a laptop.
 
-MINA is a research system in development, not a replacement for official emergency services. It has no independent review and no field testing yet.
+MINA is a research system, not a replacement for official emergency services. It has no independent review and no field testing yet.
 
-## The problem
+**Contents:** [The idea](#the-idea) · [Architecture](#architecture) · [The mathematics](#the-mathematics) · [Escaping the SQL interpreter](#escaping-the-sql-interpreter) · [Production engineering](#production-engineering) · [Measurements](#measurements) · [Verification](#what-is-proved-and-what-is-tested) · [Beyond MINA](#beyond-mina) · [Quick start](#quick-start) · [API](#api)
 
-In a disaster the network is the first thing to fail, and the last thing to come back. Apps that assume a live connection lose the report, duplicate it on retry, or show a responder a stale map. MINA takes the opposite position: the device owns the report until the server confirms it, and the server owns the acknowledgement until the disk confirms it.
+## The idea
 
-<details>
-<summary><b>What that means in practice</b></summary>
+Most requests to a synchronising service ask one thing: **"is there anything new for me?"** A general-purpose stack answers it with general-purpose work, again and again, and then adds servers to carry that work. MINA asks the opposite question: which of that work can be *proved* unnecessary?
 
-- A report is written to the phone's local database first, with a client-chosen 16-byte event id. It can be filed with no signal at all.
-- Synchronisation is resumable and idempotent. Reconnecting, retrying, or replaying the outbox cannot create a second incident or lose a page.
-- A responder's acknowledgement, status change, or resolution is itself an append-only event, so the reporter sees it as soon as the phone reconnects.
-- Citizen traffic never carries a report's text or location: public events are kinds 2, 3, 4 and 6 only.
-- A restore moves sequence numbers forward and changes the database generation, so clients resynchronise from the start and resend with the same event ids instead of silently missing events.
-- `MINA_SYNC=full` syncs at every commit, which is what makes an acknowledged write survive a power cut.
+1. **Start with mathematics.** The data, the rules and the queries are written in Lean 4, a programming language that is also a theorem prover. Retries, cursors, paging and state transitions are theorems about a model, not hopes.
+2. **Turn the specification into code.** A generator written in Lean emits the C types, schema, SQL, routes, serialisers, transition tables and the TypeScript protocol. Every build regenerates them and stops on any difference.
+3. **Make the database do less.** Synchronisation walks SQLite's B-tree directly. Lean proves that this plan returns what the reference SQL returns.
+4. **Spend the machine carefully.** One request thread, `io_uring`, one transaction per batch, precompressed apps served from memory, and explicit limits on every queue.
 
-</details>
+No Redis, no queue, no microservices, no distributed database.
 
-## Measured
+## Architecture
 
-| Target | Result |
-|---|---|
-| One server, one vCPU, 2 GB | `t3.small`, one thread, 1,906 MB |
-| Concurrent users | **200,000** for 3 minutes with every acknowledgement synced (`full`), **250,000** for 5 minutes (`normal`), both with no errors |
-| 300,000 users | **Not reached.** All 300,000 connected twice; the 2 GB machine ran out of memory seconds later |
-| Throughput | about 25,000 requests/s offered and served at 250,000 users; the maximum was not measured |
-| Duplicate or lost acknowledged events | none in any test, including forced crashes and simulated power cuts under `full` |
-| Lighthouse performance | 100 for all three applications, simulated mobile, same machine |
-| Citizen JavaScript | 104 KiB gzip with three languages; the under-100 KB target is not met |
+```mermaid
+flowchart TB
+  subgraph clients["Browsers: offline first"]
+    C["Citizen app /<br/>IndexedDB outbox, service worker"]
+    R["Responder dashboard /command/"]
+    O["Observatory /observatory/"]
+  end
 
-Method, failures and caveats: [bench/reports/aws/README.md](bench/reports/aws/README.md). Full report: [docs/REPORT.md](docs/REPORT.md). What is still blocked: [docs/PENDING.md](docs/PENDING.md).
+  P["TLS proxy<br/>(the server speaks plain HTTP)"]
 
-## How it works
+  subgraph server["mina-server: one C process"]
+    direction TB
+    T["io_uring transport<br/>multishot accept and receive<br/>direct descriptors, provided buffers"]
+    H["HTTP/1.1 framing"]
+    D["Generated router and decoder<br/>token, validation, rate limits"]
+    B["Batch: one SQLite transaction<br/>reads first, then writes, then COMMIT"]
+    N["Native B-tree plans<br/>+ newest number per stream"]
+    Q["Reference SQL<br/>writes, other reads, fallback"]
+    A["Embedded web apps<br/>brotli, gzip, 304, from memory"]
+    T --> H --> D --> B
+    H --> A
+    B -->|"sync reads"| N
+    B -->|"everything else"| Q
+  end
+
+  DB[("SQLite, WAL<br/>append-only events")]
+  K["Checkpoint thread"]
+
+  C <--> P
+  R <--> P
+  O <--> P
+  P <--> T
+  N --> DB
+  Q --> DB
+  K --> DB
+
+  classDef proved fill:#1d5f73,stroke:#1f1b16,color:#f6f1e8
+  classDef core fill:#f6f1e8,stroke:#1f1b16,color:#1f1b16
+  class N proved
+  class C,R,O,P,T,H,D,B,Q,A,DB,K core
+```
+
+Responses leave only after their batch has committed. A connection that sent a write is held until then, which keeps one client's requests in order.
+
+### From specification to binary
 
 ```mermaid
 flowchart LR
-  A["Citizen app<br/>IndexedDB outbox"] -->|"POST /v1/events<br/>GET /v1/sync"| S["One C server<br/>io_uring + SQLite"]
-  R["Responder dashboard"] -->|"tokens, transitions"| S
-  S -->|"static apps, precompressed"| A
-  S -->|"metrics"| O["Observatory"]
-  L["Lean 4 specification"] -->|"generate"| G["gen/: C, SQL, schema and protocol"]
-  G --> S
+  subgraph lean["spec/ (Lean 4)"]
+    S["Domain, Schema,<br/>Query, Contract"]
+    M["Model of the event store"]
+    TH["Theorems<br/>checked by the Lean kernel"]
+    OR["Executable oracle"]
+    M --> TH
+    S --> OR
+    M --> OR
+  end
+  S --> G["Generator<br/>(also Lean)"]
+  TPL["templates/app.c<br/>hand-written handlers"] --> G
+  G --> GEN["gen/<br/>app_gen.c, domain.h,<br/>schema.sql, queries.sql, protocol.ts"]
+  GEN -->|"must equal a fresh generation"| CC["cc: one translation unit"]
+  RT["runtime/*.c"] --> CC
+  SQ["SQLite 3.54.1<br/>checksum pinned"] --> CC
+  CC --> BIN["bin/mina-server"]
+  OR -.->|"same random requests,<br/>answers compared"| BIN
+
+  classDef proved fill:#1d5f73,stroke:#1f1b16,color:#f6f1e8
+  classDef core fill:#f6f1e8,stroke:#1f1b16,color:#1f1b16
+  class TH proved
+  class S,M,OR,G,TPL,GEN,CC,RT,SQ,BIN core
 ```
 
-The server is a single translation unit: SQLite, the runtime, and the generated application layer. Reads that synchronise devices use native B-tree plans proved equal to the reference SQL in Lean; every other read and every write uses SQL. `MINA_FORCE_SQL=1` answers reads with the reference SQL instead, for fallback and differential testing.
+The request handlers are a hand-written C template that the generator fills, and the transport is hand-written C. `runtime/` knows nothing about disasters: it asks the application for `app_init`, `app_decode` and `app_batch`. Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-The three applications are served by the same binary. The citizen app reports and tracks incidents offline; the responder dashboard signs in with an operator token and works incidents and alerts; the Observatory shows live and recorded measurements.
+## The mathematics
 
-Deeper: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PROOFS.md](docs/PROOFS.md), and [docs/REUSING.md](docs/REUSING.md) for building another server on the Lean pipeline.
+### The model
+
+The event store is a list `D` of rows. Each row has a sequence number `seq`, a client-chosen event id, a region and a visibility (public or restricted). The invariant `Inv D` says that sequence numbers strictly increase, visibility is 0 or 1, and event ids are unique. It holds for the empty store and survives every submission (`inv_empty`, `inv_submit`).
+
+The **definition of a correct answer** is the reference query: "up to `n` events of region `r` and visibility `v` after my cursor `a`, in order".
+
+```math
+\mathrm{ref}(r,v,a,n) = \mathrm{take}_n\Big(\mathrm{sort}_{seq}\,\{\, e \in D \mid e.region = r,\; e.vis = v,\; e.seq > a \,\}\Big)
+```
+
+### The plan
+
+SQLite keeps an index whose entries are ordered lexicographically by `(region, vis, seq)`. The plan seeks once, walks while the prefix still matches, and fetches each row by its number:
+
+```math
+\mathrm{plan}(r,v,a,n) = \mathrm{rows}\Big(\mathrm{take}_n\big(\mathrm{takeWhile}_{(r,v)}\,(\mathrm{dropWhile}_{<(r,v,a+1)}\; I)\big)\Big)
+```
+
+The theorem, as the Lean kernel checks it:
+
+```lean
+/-- The native scan of a stream is the reference query. -/
+theorem syncPlan_eq (db : Db) (hi : Inv db) (r v after n : Nat) :
+    db.syncPlan r v after n = db.syncRef r v after n
+```
+
+The argument: on a **sorted** list, dropping while a key is below the start equals filtering for keys at or above it, because that property never switches back off. Taking while the prefix matches equals filtering for the prefix, because a stream is one contiguous run. So seek and walk equals filter. Both sides are then sorted permutations of the same rows, hence equal.
+
+### Two streams, one answer
+
+Responders see both visibilities. The server runs two cursors and merges them, never sorting. This needs a small lemma: keeping the first `n` of a merge only ever needs the first `n` of each side.
+
+```math
+\mathrm{take}_n\,(\mathrm{merge}(X, Y)) = \mathrm{take}_n\,(\mathrm{merge}(\mathrm{take}_n X,\; \mathrm{take}_n Y))
+```
+
+With only two visibilities, merging the two streams of a region gives the region, so `syncAllPlan_eq` follows.
+
+### The read that does not happen
+
+Let `head(r,v)` be the newest sequence number of a stream. A client at or past it has nothing to read:
+
+```math
+a \ge \mathrm{head}(r,v) \;\Longrightarrow\; \mathrm{ref}(r,v,a,n) = [\,]
+```
+
+So the server keeps two integers per region in memory, answers an up-to-date client **without touching a B-tree** (`head_empty`, `head_empty_all`), and updates them after each commit. `head_preserved` proves that update keeps them exact. This is derived state, not a response cache: there is nothing to invalidate by guesswork.
+
+### What a phone can rely on
+
+| Guarantee | Theorem | Statement |
+|---|---|---|
+| Retrying cannot create duplicates | `apply_idem` | submitting an event id twice is submitting it once, whatever the retry carries |
+| Cursors never move backwards | `cursor_mono` | `a ≤ next(page, a)` |
+| Pages join cleanly | `pages_compose` | a page of `n` then a page of `m` equals one page of `n + m` |
+| Nothing is silently skipped | `no_skip` | every event of the stream up to the returned cursor is in the page, even if more were appended meanwhile |
+| Resolved is final | `resolved_is_final` | no transition leaves `resolved` |
+| Public updates leak nothing | `updates_are_public` | incident updates cannot carry a report's text or location |
+| Citizens cannot change incidents | `citizens_cannot_update` | no citizen may submit a transition |
+
+The cursor theorems are stated for one stream. `no_skip` depends on a single writer assigning numbers inside the writing transaction. Full list and assumptions: [docs/PROOFS.md](docs/PROOFS.md).
+
+## Escaping the SQL interpreter
+
+SQL is how MINA **defines** an answer. It is not how MINA computes its busiest one.
+
+When SQLite runs a query, it executes a bytecode program on its virtual machine. For `GET /v1/sync`, MINA skips that program and calls SQLite's own B-tree layer: an index cursor on `events_region_vis`, then a table seek per row. The pager, the write-ahead log and locking are unchanged, so it reads the same transaction snapshot as SQL would.
+
+```mermaid
+flowchart TD
+  REQ["GET /v1/sync<br/>region r, cursor a"] --> ON{"native plans<br/>enabled?"}
+  ON -->|no| SQL["Reference SQL<br/>(bytecode interpreter)"]
+  ON -->|yes| FUT{"a beyond the<br/>newest event?"}
+  FUT -->|yes| RS["409 resync"]
+  FUT -->|no| QUIET{"a at or past the heads<br/>of the streams read?"}
+  QUIET -->|"yes (head_empty)"| EMPTY["Empty answer<br/>no B-tree access"]
+  QUIET -->|no| SEEK["Seek (r, vis, a+1), walk,<br/>merge by seq, fetch rows<br/>(syncPlan_eq)"]
+  SEEK -->|"unexpected row type or order"| OFF["Turn native plans off for good"]
+  OFF --> SQL
+  SEEK --> OUT["Answer after COMMIT"]
+
+  classDef proved fill:#1d5f73,stroke:#1f1b16,color:#f6f1e8
+  classDef warn fill:#a8201a,stroke:#1f1b16,color:#f6f1e8
+  classDef core fill:#f6f1e8,stroke:#1f1b16,color:#1f1b16
+  class EMPTY,SEEK proved
+  class OFF,RS warn
+  class REQ,ON,FUT,QUIET,SQL,OUT core
+```
+
+The escape is guarded. The theorems assume things the code cannot prove, so the server falls back:
+
+- `MINA_FORCE_SQL=1` answers with the reference SQL, which is how the two are compared.
+- A write by **any other connection** turns the plans off permanently: the single-writer assumption no longer holds.
+- A row whose type or order is not what the plan was derived for does the same.
+- SQLite's internals are not a public API, so the amalgamation version is pinned and checksummed.
+
+Assumed, not proved: that SQLite's index B-tree yields entries in key order and that a seek by number returns the row stored under it.
+
+### What it buys
+
+In process: read and serialisation only, no network, one laptop core (i5-12450H), `bench/micro.sh 200000 16`, answers compared byte for byte before timing.
+
+| Case | Native, µs | SQL, µs | Speed-up |
+|---|---:|---:|---:|
+| Up to date, responder | 0.02 | 2.03 to 2.05 | **91 to 96×** |
+| Up to date, citizen | 0.02 | 1.08 to 1.14 | **49 to 53×** |
+| A few new events | 0.30 to 0.31 | 1.38 to 1.47 | 4.7 to 4.8× |
+| 64 events | 15.1 to 17.2 | 26.3 to 31.8 | 1.7 to 1.9× |
+| 256 events | 58.1 to 64.1 | 99.5 to 104.5 | 1.6 to 1.7× |
+
+A later run measured 47 to 83× on empty reads.
+
+**The whole server gains far less, and the maths says why.** If a fraction `p` of the work becomes `k` times faster, Amdahl's law gives
+
+```math
+S = \frac{1}{(1-p) + p/k} \;\le\; \frac{1}{1-p}
+```
+
+However large `k` is, the speed-up is capped by how small `p` is, and most of this server's time is in the kernel on the network. Measured: about **9 % less CPU** when 20,000 devices caught up on a backlog, and **no difference shown** in the normal request mix at 100,000 users (laptop, five alternating pairs each). Tables: [docs/BASELINE.md](docs/BASELINE.md).
+
+## Production engineering
+
+### Transport
+
+- One thread drives several `io_uring` rings (10 on the AWS server), each with its own `SO_REUSEPORT` listener.
+- **Direct descriptors** keep sockets out of the process file table, so connections are not bounded by the file descriptor limit.
+- **Multishot** accept and receive, with provided buffer rings (1,024 buffers of 2 KB per ring): an idle connection holds no receive buffer of its own.
+- `DEFER_TASKRUN`: completions arrive when the thread asks, so each loop iteration naturally collects a batch.
+- After a light iteration (fewer than 64 requests) the loop waits 250 µs, so the next one carries more work per system call and per transaction.
+
+### Database
+
+- **Group commit**: every request of one iteration shares one transaction. In `full` mode the cost of one disk sync is divided over all writes in the batch.
+- A failed commit turns every write in the batch into a 500. Nothing is acknowledged that was not committed.
+- WAL with a 1 GiB memory map. A second thread with its own connection does the checkpoints.
+- Every prepared statement lives in `spec/Mina/Query.lean`, and `tests/plans.sh` rejects any read or write that scans or sorts.
+
+### Bounded everywhere
+
+| Bound | Value | When reached |
+|---|---|---|
+| Request head, body | 16 KiB each | 431, 413 |
+| Requests of one connection per batch | 8 | the rest wait |
+| Answers waiting on one connection | 256 KiB | parsing pauses |
+| Answers waiting on all connections | 256 MiB | paused connections are dropped |
+| Idle or stalled connection | 120 s | disconnected |
+| New citizen sessions | 100/s, burst 200 | 429 |
+| Submissions of one citizen | 1/s, burst 30 | 429 |
+
+### What broke, and the fix
+
+| Found | Cause | Fix |
+|---|---|---|
+| Saturated at 100,000 users, p99 6.1 s (laptop) | `SELECT max(seq) + 1` inside the insert scanned a whole index | a subquery of its own: p99 1.6 ms, CPU per request 138 to 28 µs |
+| Requests unanswered on one kernel | the ring's eventfd wakeup arrived only once | the idle wait is bounded to 1 ms (`tests/kernel/eventfd_wakeup.c`) |
+| AWS server killed at about 242,000 connections | the kernel reserved about 400 MB for kexec handover | boot with `kho=off` |
+| 200,000 users showed p99 of 6.4 to 6.8 s | the **load generator** ran short of source ports | ten source addresses per generator: p99 0.43 s |
+| Power cut loses events in `normal` mode | commits not synced; their numbers are reused | **open**: use `MINA_SYNC=full` where power may fail |
+
+More in [docs/OPTIMIZATION_LOG.md](docs/OPTIMIZATION_LOG.md).
+
+## Measurements
+
+One server under test and two `c7i-flex.large` load generators in one availability zone in Sydney. Each simulated user keeps a connection open and sends about 0.1 request per second. Plain HTTP over the private network, no TLS. The runs of 200,000 users and more used extra memory settings on the server.
+
+| Users | Hold | `MINA_SYNC` | Requests/s | Errors | p50 | p99 | CPU | Server memory, peak |
+|---:|---:|---|---:|---:|---:|---:|---:|---:|
+| 1,000 | 60 s | full | 100 | 0 | 1.1 ms | 5.1 ms | 3 % | 42 MB |
+| 10,000 | 90 s | full | 1,000 | 0 | 0.9 ms | 5.6 ms | 8 % | 87 MB |
+| 50,000 | 120 s | full | 5,000 | 0 | 1.9 ms | 11.5 ms | 18 % | 246 MB |
+| 100,000 | 150 s | full | 10,004 | 0 | 6.0 ms | 22.5 ms | 29 % | 445 MB |
+| **200,000** | 180 s | **full** | 20,007 | 0 | 9.6 ms | 430 ms | 49 % | 887 MB |
+| **250,000** | **300 s** | normal | 25,012 | 0 | 3.0 ms | 504 ms | 79 % | 1,222 MB |
+| 250,000 (30 Nov) | 180 s | normal | 25,063 | 0 | 1.4 ms | 21 ms | 56 % | 1,186 MB |
+
+The two 250,000 runs differ widely in delay and CPU; the cause was not investigated. The maximum throughput was not measured. Every step keeps its logs, summaries and checksums: [bench/reports/aws](bench/reports/aws/README.md).
+
+### The arithmetic of one small machine
+
+- **Time budget.** 250,000 users × 0.1 request/s = 25,000 requests/s, so one core has **40 µs** per request. At 79 % and 56 % CPU, the two runs spent about **32 µs** and **22 µs**, more than half of it in the kernel.
+- **Memory ceiling.** At 250,000 users the server process itself held only about **74 MB** of resident memory, out of a peak of about 1.2 GB charged to the service. The price of a connection is paid in the kernel: on the laptop, 394 MB of a 441 MB peak at 100,000 users was kernel memory. At 300,000, about **1.5 GB** was kernel memory (roughly 5 KB per connection) on a machine with 1,906 MB. All 300,000 connected twice, and the server was killed about 8 seconds later.
+
+The 300,000 target was **not reached**. These are virtual users from load machines, not people on phones across a city.
+
+Other figures (development machine): Lighthouse performance 100 for all three applications under simulated mobile conditions; citizen JavaScript 104 KiB gzip with three languages, which misses the under-100 KB target. Full report: [docs/REPORT.md](docs/REPORT.md). Blocked work: [docs/PENDING.md](docs/PENDING.md).
+
+## What is proved, and what is tested
+
+**The theorems are about a model written in Lean. They do not prove that the generated C, the runtime or SQLite are correct.** The kernel checks every theorem at build time, and `tests/proofs.sh` confirms there is no `sorry`, no new axiom and no `native_decide`.
+
+The gap between model and machine is covered by testing. Recorded results, with their commits and environments in [docs/REPORT.md](docs/REPORT.md) and [docs/BASELINE.md](docs/BASELINE.md):
+
+| Check | Recorded result |
+|---|---|
+| Native reads against the reference SQL | 1,000,000 random requests, 0 mismatches |
+| Server against the executable Lean oracle | 50,000 requests, 0 differences |
+| Planted bugs | detected by the differential test, the oracle, the crash test and the parser fuzz cases tried |
+| Forced crashes (`kill -9`) | 26 crashes, 46,361 acknowledged events, none lost or duplicated |
+| Simulated power cuts, `full` | 90 cuts, 42,900 acknowledged events, none lost |
+| Simulated power cuts, `normal` | 90 cuts, **14,954 of 74,669 lost**, database intact |
+| Parser and network fuzzing under sanitizers | 10.1 million rounds and 192,599 damaged-connection requests, no report |
+
+The oracle shares the field rules and transitions with the server, so an error in those rules would not show. Real hardware has not been power-cut.
+
+## Beyond MINA
+
+### What happens when the rules change every week?
+
+A fair question for any product team. In MINA the specification holds the data, rules, schema, queries and API contract, together with the theorems. Change a rule there, run `(cd spec && lake exe derive ../gen)`, and build: Lean rechecks the proofs and fails if one no longer holds, and the build stops if the checked-in code differs from a fresh generation. Interfaces and the transport live outside Lean and change at normal speed. A change to what a request *does* may also need the hand-written handler template.
+
+The practical advice is to formalise the few invariants that really hurt when broken, and keep the proofs small.
+
+### Where the pattern could apply
+
+These are ideas, **not tested** here:
+
+| Domain | Invariants worth specifying |
+|---|---|
+| Fintech | ledger and transaction consistency |
+| Messaging | ordering, delivery, deduplication |
+| E-commerce | inventory and checkout correctness |
+| Booking | reservations and concurrency |
+| Logistics | routing and state transitions |
+| SaaS | database access patterns and API efficiency |
+
+Not every application benefits from the same optimisations, and each must measure its own capacity. The method fits best where many people often ask for updates to a feed per area or group. [docs/REUSING.md](docs/REUSING.md) shows which files to keep and which to replace.
+
+## The first application: disaster communication
+
+In a disaster the network is the first thing to fail and the last to come back. MINA takes this position: the device owns a report until the server confirms it, and the server confirms only what it has committed.
+
+- A report is written to the phone first, with a client-chosen 16-byte event id. It can be filed with no signal at all.
+- Reconnecting, retrying or replaying the outbox cannot create a second incident or lose a page.
+- A responder's acknowledgement, status change or resolution is itself an append-only event, so the reporter sees it when the phone reconnects.
+- Citizens never receive a report's text or location.
+- A restore moves sequence numbers forward and changes the database generation, so clients synchronise again and resend with the same event ids.
+- `MINA_SYNC=full` is what makes an acknowledged write survive a power cut.
+- The citizen app is in English, Hindi and Marathi; the Hindi and Marathi wording has not been checked by a second speaker.
 
 ## Quick start
 
@@ -82,7 +371,7 @@ export MINA_SECRET="$(openssl rand -hex 32)"
 MINA_DB=mina.db bin/mina-server &
 ```
 
-Then open `http://127.0.0.1:8080` for the API. For the web applications use `./build.sh web` (needs Node 22 and pnpm), which compiles the citizen app at `/`, the responder dashboard at `/command/`, and the Observatory at `/observatory/`.
+The API is then at `http://127.0.0.1:8080`. For the web applications use `./build.sh web` (needs Node 22 and pnpm), which compiles the citizen app at `/`, the responder dashboard at `/command/` and the Observatory at `/observatory/`.
 
 <details>
 <summary><b>Full test suite</b></summary>
@@ -103,7 +392,7 @@ tests/durability.sh     # what MINA_SYNC syncs (needs strace)
 node tests/powerloss.mjs   # cut the power of a virtual machine under load (see its head)
 tests/fuzz.sh 60        # fuzz the parsers under sanitizers
 node tests/netfuzz.mjs  # fuzz the transport (after ./build.sh sanitize)
-bench/micro.sh          # their cost, in process
+bench/micro.sh          # native against SQL cost, in process
 ```
 
 Sanitizer builds:
@@ -160,7 +449,7 @@ A synchronised event is the array `[seq, kind, ts, incident, category, status, b
 | `MINA_PORT` | `8080` | |
 | `MINA_IDLE_S` | `120` | seconds a connection may go without a request or progress |
 | `MINA_FORCE_SQL` | unset | answer reads with the reference SQL instead of the native plans |
-| `MINA_SYNC` | `normal` | `full` syncs at every commit, so acknowledged writes survive power loss, at some 6 ms of latency here. With `normal` a power cut loses recent ones, and clients can then miss new events: use `full` where power may fail |
+| `MINA_SYNC` | `normal` | `full` syncs at every commit, so acknowledged writes survive power loss, at some 6 ms of latency on the development laptop. With `normal` a power cut loses recent ones, and clients can then miss new events: use `full` where power may fail |
 
 ```bash
 sqlite3 mina.db < gen/schema.sql
@@ -186,24 +475,7 @@ pnpm --dir command e2e
 pnpm --dir observatory e2e
 ```
 
-Browsers allow service workers and location only on `localhost` or over HTTPS, so a phone needs a TLS proxy in front of the server. The citizen app is in English, Hindi and Marathi; the Hindi and Marathi wording has not been checked by a second speaker.
-
-## Proofs
-
-Lean proves properties of a model: read plans equal the reference SQL, retries are idempotent, cursors never skip an event, and a resolved incident is final. The kernel checks every theorem at build time, and `tests/proofs.sh` confirms there is no `sorry`, no new axiom, and no `native_decide`. The C is tested against that model and against SQL; it is not proved correct.
-
-<details>
-<summary><b>Theorems and their assumptions</b></summary>
-
-| Area | Proved |
-|---|---|
-| Read plans (`Mina/Plan.lean`) | `syncPlan_eq`, `syncAllPlan_eq`: the native B-tree walk returns exactly the reference query |
-| Cursors and retries (`Mina/Sync.lean`) | `head_empty`, `head_preserved`, `inv_submit`, `apply_idem`, `cursor_mono`, `pages_compose`, `no_skip` |
-| Life cycle (`Mina/Transition.lean`) | `resolved_is_final`, `updates_are_public`, `citizens_cannot_update`, `target_determined`, `status_codes_valid` |
-
-Assumptions: the model mirrors storage, the SQL reference is what `gen/queries.sql` returns, SQLite yields index entries in `(region, vis, rowid)` order, and only this server writes the database. The executable Lean oracle is a second reference for status and body of every answer; it is testing, not proof. Read [docs/PROOFS.md](docs/PROOFS.md) for what is and is not covered.
-
-</details>
+Browsers allow service workers and location only on `localhost` or over HTTPS, so a phone needs a TLS proxy in front of the server.
 
 ## Benchmarks
 
@@ -215,7 +487,7 @@ MINA_DB=mina.db MINA_SECRET="$(openssl rand -hex 32)" MINA_PORT=3000 \
   bench/run.sh bin/loadgen 10000 20 60 25 -- bin/mina-server
 ```
 
-Needs unprivileged user namespaces, a systemd user session and `jq`. Loopback results from one machine are not comparable with a two-machine measurement. Every AWS step keeps its summaries, generator logs, server logs and checksums under [bench/reports/aws](bench/reports/aws/README.md).
+Needs unprivileged user namespaces, a systemd user session and `jq`. Loopback results from one machine are not comparable with a two-machine measurement.
 
 ## Deploy
 
