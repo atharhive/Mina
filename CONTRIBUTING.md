@@ -96,5 +96,4 @@ Participation is covered by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 
 ## Licence
 
-By contributing you agree that your contribution is licensed under the GNU Affero General Public
-License, version 3.
+By contributing you agree that your contribution is licensed under the MIT License.

@@ -1,6 +1,6 @@
 # Attribution
 
-MINA is licensed under the GNU Affero General Public License, version 3 (`LICENSE`).
+MINA is licensed under the MIT License (`LICENSE`).
 
 Third-party software it uses. None of it is stored in this repository.
 

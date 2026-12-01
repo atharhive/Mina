@@ -220,4 +220,4 @@ bench/lighthouse.sh; bench/micro.sh; bench/mina.sh 100000 60 300 30
 
 ## Licence and attribution
 
-AGPL-3.0 (`LICENSE`). Third-party components: [ATTRIBUTION.md](../ATTRIBUTION.md).
+MIT (`LICENSE`). Third-party components: [ATTRIBUTION.md](../ATTRIBUTION.md).

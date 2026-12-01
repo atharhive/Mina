@@ -180,7 +180,9 @@ test("ships the notices of the code inside it", async ({ request }) => {
   expect(reply.status()).toBe(200);
   const text = await reply.text();
   for (const part of ["react 19", "react-dom 19", "scheduler 0", "dexie 4", "tailwindcss 4", "Meta Platforms", "Apache License", "Dexie.js",
-    "GNU Affero General Public License", "github.com/atharhive/Mina"]) expect(text).toContain(part);
+    "github.com/atharhive/Mina"]) expect(text).toContain(part);
+  const ours = text.split("The web applications contain code")[0]!;           // MINA's own licence, above the packages'
+  for (const part of ["MIT License", "Copyright (c) 2026 the MINA authors", "Permission is hereby granted"]) expect(ours).toContain(part);
 });
 
 test("says plainly that it is not an emergency service", async ({ page }) => {

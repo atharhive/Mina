@@ -24,9 +24,10 @@ for (const project of trees) walk(project.dependencies);
 add(join(frontend, "citizen/node_modules/tailwindcss"));
 
 let out = `MINA
-Copyright (c) the MINA authors. Licensed under the GNU Affero General Public License, version 3.
-Anyone using this service over a network is entitled to its source code:
-https://github.com/atharhive/Mina
+Source code: https://github.com/atharhive/Mina
+
+${readFileSync(new URL("../LICENSE", import.meta.url), "utf8").trim()}
+
 The server also contains SQLite (public domain).
 
 The web applications contain code from the packages below.

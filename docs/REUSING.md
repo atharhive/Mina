@@ -20,8 +20,8 @@ the read plans ([PROOFS.md](PROOFS.md)). Those theorems are about the model: not
 generated or runtime C correct. Test what you generate, as `tests/diff.sh` does by comparing
 each native plan with SQL.
 
-**Licence.** This code is under the AGPL-3.0 (see `LICENSE`). Software built from it, including
-a network service, has to meet that licence's terms.
+**Licence.** This code is under the MIT License (see `LICENSE`). Software built from it must keep
+the copyright and licence notice.
 
 ## Which files to keep, which to replace
 
