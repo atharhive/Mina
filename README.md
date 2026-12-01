@@ -13,7 +13,7 @@ The first app built on it helps people report emergencies, even when the network
 [![Licence](https://img.shields.io/badge/licence-MIT-a8201a?style=flat-square&labelColor=f6f1e8)](LICENSE)
 [![CI](https://github.com/atharhive/Mina/actions/workflows/ci.yml/badge.svg)](https://github.com/atharhive/Mina/actions/workflows/ci.yml)
 
-![MINA: offline-first disaster communication](assets/images/banner.svg)
+![How MINA works: a report saved offline reaches one small server, and responders answer it. 250,000 simulated users on 1 vCPU and 2 GB.](assets/images/banner.svg)
 
 ## Results
 
@@ -34,6 +34,7 @@ At 250,000 users the server answered about **25,000 requests per second**. We al
 | `/command/` | responders handle reports (needs a token) |
 | `/observatory/` | watch the server (needs a token) |
 
+> [!WARNING]
 > MINA is a research project. It is **not** a replacement for official emergency services. Nobody outside the project has reviewed it, and it has not been tested in the field.
 
 ## The idea
@@ -168,7 +169,8 @@ a \ge \mathrm{head} \implies \mathrm{answer} = \varnothing
 | Citizens cannot change an incident | `citizens_cannot_update` |
 | Public updates never show a report's text or location | `updates_are_public` |
 
-**Important:** these proofs are about a model written in Lean. They do **not** prove that the C code or SQLite are correct. We check the C code with tests. Details: [docs/PROOFS.md](docs/PROOFS.md).
+> [!IMPORTANT]
+> These proofs are about a model written in Lean. They do **not** prove that the C code or SQLite are correct. We check the C code with tests. Details: [docs/PROOFS.md](docs/PROOFS.md).
 
 ## Engineering
 
@@ -206,7 +208,8 @@ a \ge \mathrm{head} \implies \mathrm{answer} = \varnothing
 
 ### One open problem
 
-With the default setting (`MINA_SYNC=normal`), **a power cut can lose recent reports**, and some phones may then miss new events. Use `MINA_SYNC=full` where power can fail.
+> [!CAUTION]
+> With the default setting (`MINA_SYNC=normal`), **a power cut can lose recent reports**, and some phones may then miss new events. Use `MINA_SYNC=full` where power can fail.
 
 ## All load tests
 
@@ -220,13 +223,14 @@ With the default setting (`MINA_SYNC=normal`), **a power cut can lose recent rep
 | 250,000 | 300 s | no | 25,012 | 0 | 3.0 ms | 504 ms | 79 % | 1,222 MB |
 | 250,000 (second run) | 180 s | no | 25,063 | 0 | 1.4 ms | 21 ms | 56 % | 1,186 MB |
 
-About these tests:
-
-- All machines were in the same AWS data centre in Sydney. There was no HTTPS between them.
-- Each user kept one connection open and sent about one request every 10 seconds.
-- Runs with 200,000 users or more used extra memory settings on the server.
-- The two 250,000 runs gave quite different times. We have not found out why.
-- We did not measure the highest speed the server can reach.
+> [!NOTE]
+> About these tests:
+>
+> - All machines were in the same AWS data centre in Sydney. There was no HTTPS between them.
+> - Each user kept one connection open and sent about one request every 10 seconds.
+> - Runs with 200,000 users or more used extra memory settings on the server.
+> - The two 250,000 runs gave quite different times. We have not found out why.
+> - We did not measure the highest speed the server can reach.
 
 Logs and full results: [bench/reports/aws](bench/reports/aws/README.md).
 
@@ -439,3 +443,24 @@ The most helpful thing right now is a review of the C code or the Lean proofs.
 ## Licence
 
 [MIT](LICENSE). Licences of other software we use: [ATTRIBUTION.md](ATTRIBUTION.md).
+
+---
+
+<div align="center">
+
+<img src="assets/images/footer.svg" alt="MINA: infrastructure for when infrastructure fails" width="100%">
+
+<p>
+  <a href="https://mina.shipped.live"><b>Live demo</b></a> &nbsp;·&nbsp;
+  <a href="docs/ARCHITECTURE.md">Architecture</a> &nbsp;·&nbsp;
+  <a href="docs/PROOFS.md">Proofs</a> &nbsp;·&nbsp;
+  <a href="CONTRIBUTING.md">Contribute</a> &nbsp;·&nbsp;
+  <a href="SECURITY.md">Security</a> &nbsp;·&nbsp;
+  <a href="LICENSE">MIT licence</a>
+</p>
+
+<p><b>Built with ❤️ by <a href="https://github.com/atharhive">Athar</a></b></p>
+
+<sub><a href="#mina">Back to top ↑</a></sub>
+
+</div>
