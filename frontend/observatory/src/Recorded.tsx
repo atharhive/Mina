@@ -2,7 +2,7 @@ import { VERIFIED } from "@mina/shared";
 import awsReport from "../../../bench/reports/aws-steps.jsonl?raw";
 import { one, whole } from "./format";
 
-interface AwsRun { users: number; durability: string; hold_s: number; nominal_rps: number; achieved_rps: number; errors_in_hold: number; open_conns_min_in_hold: number; p50_ms_worst: number; p99_ms_worst: number; server_cpu_pct: number; server_peak_mb: number }
+interface AwsRun { date: string; users: number; durability: string; hold_s: number; nominal_rps: number; achieved_rps: number; errors_in_hold: number; open_conns_min_in_hold: number; p50_ms_worst: number; p99_ms_worst: number; server_cpu_pct: number; server_peak_mb: number }
 /** The runs that pass: no errors, and every connection open for the whole measured period. */
 const aws = awsReport.trim().split("\n").map((line) => JSON.parse(line) as AwsRun)
   .filter((r) => r.errors_in_hold === 0 && r.open_conns_min_in_hold === r.users);
@@ -27,9 +27,9 @@ export function Recorded() {
     <section aria-label="Recorded benchmarks" className="space-y-2">
       <h2 className="border-b border-ink pb-1 font-semibold">Recorded benchmarks <span className="font-normal text-wait">· not live</span></h2>
       <h3 className="pt-2 text-sm font-semibold">On AWS</h3>
-      <p className="text-sm text-muted">28–29 November 2026, Sydney. One server: t3.small limited to one thread, 2 GB. Load from two machines in the same data centre, about 0.1 request/s per user, no TLS. The two largest runs used extra memory settings on the server.</p>
+      <p className="text-sm text-muted">28–30 November 2026, Sydney. One server: t3.small limited to one thread, 2 GB. Load from two machines in the same data centre, about 0.1 request/s per user, no TLS. The runs of 200,000 users and more used extra memory settings on the server.</p>
       <Table name="On AWS" headers={["Users", "Disk sync", "Hold", "Requests/s of offered", "Errors", "p50 ms", "p99 ms", "CPU %", "Server peak MB"]}
-        rows={aws.map((r) => ({ key: `${r.users}-${r.durability}`, cells: [whole(r.users), r.durability, `${r.hold_s} s`, `${whole(r.achieved_rps)} of ${whole(r.nominal_rps)}`, whole(r.errors_in_hold),
+        rows={aws.map((r) => ({ key: r.date, cells: [whole(r.users), r.durability, `${r.hold_s} s`, `${whole(r.achieved_rps)} of ${whole(r.nominal_rps)}`, whole(r.errors_in_hold),
           one(r.p50_ms_worst), whole(r.p99_ms_worst), one(r.server_cpu_pct), whole(r.server_peak_mb)] }))} />
       <p className="text-sm text-muted"><b>full</b>: every commit synced to disk before the answer. <b>normal</b>: not each commit, so a power cut can lose recently acknowledged events. 300,000 users was not sustained: all connected, and the server ran out of memory seconds later. Three runs whose delays came from the load generator are left out (bench/reports/aws/README.md).</p>
     </section>

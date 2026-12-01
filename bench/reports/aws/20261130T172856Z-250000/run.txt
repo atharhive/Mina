@@ -1,0 +1,6 @@
+command: bench/aws/fleet.sh step 250000 180 180 20
+repository: https://github.com/atharhive/Mina.git
+region: ap-southeast-2
+finished: 2026-11-30T17:30:02Z
+measured on server: {"instance":"t3.small","cpus":1,"kernel":"7.0.0-1018-aws","commit":"82e7ad8","durability":"normal","server_cpu_pct":56.3,"server_sys_share":0.55,"machine_steal_s":1.13,"established":250000,"tcp_buffers_mb":1,"server_rss_mb":74,"server_cgroup_mb":1180,"machine_used_mb":1205,"machine_total_mb":1906,"ec2_network_allowance":{"bw_in_allowance_exceeded":0,"bw_out_allowance_exceeded":0,"pps_allowance_exceeded":0,"conntrack_allowance_exceeded":0,"linklocal_allowance_exceeded":0}}
+server at end: {"server_active_at_end":true,"server_peak_mb":1186,"kernel_oom_lines":0,"log_warnings":0,"events_at_start":200000,"events_at_end":419492,"integrity":"ok"}

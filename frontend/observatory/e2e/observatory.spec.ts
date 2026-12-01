@@ -49,8 +49,8 @@ test("shows live measurements, apart from recorded benchmarks", async ({ page })
   await expect(recorded.getByRole("table")).toHaveCount(1);
   await expect(recorded, "only the cloud runs are shown").not.toContainText(/laptop|i5-12450H/);
   const aws = recorded.getByRole("table", { name: "On AWS" });
-  await expect(aws.getByRole("row")).toHaveCount(7);                          // the 6 runs that pass, and the header
-  const largest = aws.getByRole("row").last();
+  await expect(aws.getByRole("row")).toHaveCount(8);                          // the 7 runs that pass, and the header
+  const largest = aws.getByRole("row").filter({ hasText: "300 s" });
   for (const figure of ["250,000", "normal", "300 s", "25,012 of 25,000", "504"]) await expect(largest).toContainText(figure);
   await expect(aws.getByRole("row", { name: /200,000/ })).toContainText("full");
   await expect(aws, "runs with slow answers are not shown as results").not.toContainText("6,488");

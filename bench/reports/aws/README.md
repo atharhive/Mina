@@ -26,6 +26,18 @@ In both bold rows every connection was open for the whole hold and the database 
 integrity check. `normal` does not sync at every commit: a power cut can lose recently
 acknowledged events. 250,000 was not run with `full`.
 
+## A later run, 2026-11-30
+
+`bench/aws/fleet.sh step 250000 180 180 20` on a fresh server and generators of the same types.
+Server CPU credits before the step: 0.50.
+
+| Users | Hold | `MINA_SYNC` | Requests/s (offered) | Errors | p50 | p99 | Worst | CPU | Server memory, peak | Events stored = acknowledged | Directory |
+|---:|---:|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| 250,000 | 180 s | normal | 25,063 (25,000) | 0 | 1.4 ms | 21 ms | 288 ms | 56.3 % | 1,186 MB | 219,492 | `20261130T172856Z-250000` |
+
+The delays are much lower than in the 250,000 run of 28 November. The cause was not
+investigated: it is one run, with a shorter hold.
+
 ## Runs whose delays are not valid
 
 Three earlier runs at 200,000 (`183422Z`, `184351Z`, `185158Z`) had no errors but showed a 99th

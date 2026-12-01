@@ -1,0 +1,3 @@
+server CPU credits before: 0.5038201
+server program: prebuilt fd8735ac06d16fc6cf2cfc7e97d6df836de647d614b8c0903ca277b1ec6f99b1
+a7f9bc51c808131efd6100ae18b3c8f6155e84016c53e27e7eb8b258618eee6e  /opt/mina-src/bin/mina-server
