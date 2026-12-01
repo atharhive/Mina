@@ -174,7 +174,8 @@ case ${1:-} in
       fi
     fi
     echo "== server $kind, CPU credits before the step: $balance"
-    SECRET=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
+    # given beforehand (DEMO_SECRET), a viewer can have the step's token before it starts
+    SECRET=${DEMO_SECRET:-$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')}
     cd_="cd /opt/mina-src && export HOME=/root && git config --global --add safe.directory /opt/mina-src"
     echo "== seeding and starting the server"
     remote "$SERVER" "$cd_ && EVENTS=$EVENTS REGIONS=$REGIONS MINA_SYNC=$SYNC bench/aws/server-step.sh start $SECRET"
