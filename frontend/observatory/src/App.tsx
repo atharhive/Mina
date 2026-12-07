@@ -1,23 +1,30 @@
 import { ROLE, readToken } from "@mina/shared";
 import { useState, type FormEvent } from "react";
+import { About, Foot, Masthead } from "./About";
 import { Live } from "./Live";
 import { Proved, Recorded } from "./Recorded";
 import { useReadings } from "./useReadings";
+
+/** The static copy on GitHub Pages (`pnpm build:pages`): no server, so no live measurements. */
+const STATIC = import.meta.env.MODE === "pages";
 
 /** The token is held in memory only: closing the page forgets it. */
 export function App() {
   const [token, setToken] = useState("");
   return (
     <div className="mx-auto max-w-6xl space-y-8 px-4 pb-10">
-      <header className="flex items-baseline justify-between border-b border-ink py-4">
-        <h1 className="text-2xl font-bold tracking-tight">MINA Observatory</h1>
-        {token && <button className="text-sm underline" onClick={() => setToken("")}>Disconnect</button>}
-      </header>
+      {STATIC ? <Masthead /> : (
+        <header className="flex items-baseline justify-between border-b border-ink py-4">
+          <h1 className="text-2xl font-bold tracking-tight">MINA Observatory</h1>
+          {token && <button className="text-sm underline" onClick={() => setToken("")}>Disconnect</button>}
+        </header>
+      )}
       <main className="space-y-8">
-        {token ? <Connected token={token} /> : <Connect onToken={setToken} />}
+        {STATIC ? <About /> : token ? <Connected token={token} /> : <Connect onToken={setToken} />}
         <Recorded />
         <Proved />
       </main>
+      {STATIC && <Foot />}
     </div>
   );
 }

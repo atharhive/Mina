@@ -2,3 +2,6 @@
 @import "../../shared/theme.css";
 
 body { font-variant-numeric: tabular-nums; }
+
+/* the banner's dotted paper, on the static page's head and foot */
+.dots { background-image: radial-gradient(var(--color-line) 1px, transparent 1.5px); background-size: 24px 24px; }
