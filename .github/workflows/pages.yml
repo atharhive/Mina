@@ -1,4 +1,5 @@
 name: Pages
+# Needs Settings > Pages > Source: GitHub Actions. The custom domain is set on the same page.
 
 on:
   push:
