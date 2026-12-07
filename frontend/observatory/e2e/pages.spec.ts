@@ -22,6 +22,34 @@ test.beforeAll(async () => {
 });
 test.afterAll(() => { server?.close(); });
 
+// mina.shipped.live served the citizen app before, and its service worker is still in those browsers
+test("replaces the old server's saved app for a returning visitor", async ({ page }) => {
+  execFileSync("pnpm", ["--silent", "build"], { cwd: join(app, "../citizen"), stdio: "pipe" });
+  let site = join(app, "../citizen/dist");
+  const domain = createServer((req, res) => {
+    const path = new URL(req.url!, "http://127.0.0.1").pathname;
+    const file = join(site, path === "/" ? "index.html" : path);
+    if (!existsSync(file)) { res.writeHead(404).end(); return; }
+    res.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream" }).end(readFileSync(file));
+  });
+  await new Promise<void>((ready) => domain.listen(4322, "127.0.0.1", ready));
+  try {
+    await page.goto("http://127.0.0.1:4322/");
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => {}));
+    await page.reload();                                                      // now served by the old worker
+    expect(await page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+
+    site = join(app, "dist");                                                 // the domain moves to the static page
+    await page.reload();
+    await expect(page).toHaveTitle("MINA Observatory", { timeout: 20_000 });
+    await expect(page.getByRole("region", { name: "About" })).toBeVisible();
+    expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length)).toBe(0);
+  } finally {
+    domain.closeAllConnections();
+    domain.close();
+  }
+});
+
 test("shows the experiment and its recorded results without a server", async ({ page }) => {
   const problems: string[] = [];
   page.on("pageerror", (e) => problems.push(e.message));

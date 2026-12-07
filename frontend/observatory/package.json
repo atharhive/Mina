@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "build:pages": "vite build --mode pages --base=./ && node ../../tools/third-party-notices.mjs >dist/THIRD-PARTY-LICENSES.txt",
+    "build:pages": "vite build --mode pages --base=./ && node ../../tools/third-party-notices.mjs >dist/THIRD-PARTY-LICENSES.txt && cp pages/sw.js dist/sw.js && mkdir dist/command && cp pages/sw.js dist/command/sw.js",
     "typecheck": "tsc -p tsconfig.json",
     "e2e": "playwright test"
   },
