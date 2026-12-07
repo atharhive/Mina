@@ -6,7 +6,7 @@ MINA is an experiment: can one small server do the work of many, if we use maths
 
 The first app built on it helps people report emergencies, even when the network is down.
 
-[![Live](https://img.shields.io/badge/live-mina.shipped.live-1d5f73?style=flat-square&labelColor=1f1b16)](https://mina.shipped.live)
+[![Website](https://img.shields.io/badge/website-mina.shipped.live-1d5f73?style=flat-square&labelColor=1f1b16)](https://mina.shipped.live)
 ![Runtime](https://img.shields.io/badge/runtime-C%20and%20io__uring-1f1b16?style=flat-square&labelColor=f6f1e8)
 ![Specification](https://img.shields.io/badge/spec-Lean%204.35-1f1b16?style=flat-square&labelColor=f6f1e8)
 ![Load](https://img.shields.io/badge/load-250k%20users%20on%201%20vCPU-a8201a?style=flat-square&labelColor=1f1b16)
@@ -26,7 +26,9 @@ We tested on one AWS server (`t3.small`) with **1 virtual CPU and 2 GB of memory
 
 At 250,000 users the server answered about **25,000 requests per second**. We also tried **300,000 users and failed**: the server ran out of memory.
 
-**Try it:** <https://mina.shipped.live>
+**See the results:** <https://mina.shipped.live> shows the recorded benchmarks and the proved theorems. No MINA server is running there now.
+
+A server you run yourself (`./build.sh web`) has these pages:
 
 | Page | What it is for |
 |---|---|
@@ -451,7 +453,7 @@ The most helpful thing right now is a review of the C code or the Lean proofs.
 <img src="assets/images/footer.svg" alt="MINA: infrastructure for when infrastructure fails" width="100%">
 
 <p>
-  <a href="https://mina.shipped.live"><b>Live demo</b></a> &nbsp;·&nbsp;
+  <a href="https://mina.shipped.live"><b>Website</b></a> &nbsp;·&nbsp;
   <a href="docs/ARCHITECTURE.md">Architecture</a> &nbsp;·&nbsp;
   <a href="docs/PROOFS.md">Proofs</a> &nbsp;·&nbsp;
   <a href="CONTRIBUTING.md">Contribute</a> &nbsp;·&nbsp;
